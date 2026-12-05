@@ -40,7 +40,8 @@
     "libsql": "^0.5.13",
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",
-    "typescript": "catalog:default"
+    "typescript": "catalog:default",
+    "cojson-before-hybrid": "npm:@fellowing/cojson@0.20.19-fellowing.8"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
