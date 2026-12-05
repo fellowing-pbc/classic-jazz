@@ -35,6 +35,11 @@ import {
   getSignerId,
   shortHash,
   sign,
+  hybridSeal,
+  hybridSealForGroup,
+  hybridSealerPublicKey,
+  hybridUnseal,
+  hybridUnsealForGroup,
   seal,
   sealForGroup,
   unseal,
@@ -95,6 +100,74 @@ export class RNCrypto extends CryptoProvider<Blake3State> {
 
   shortHash(value: JsonValue): ShortHash {
     return shortHash(stableStringify(value)) as ShortHash;
+  }
+
+  protected hybridSealerPublicKeyRaw(secretSeed: Uint8Array): Uint8Array {
+    return new Uint8Array(hybridSealerPublicKey(toArrayBuffer(secretSeed)));
+  }
+
+  protected hybridSealRaw(
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      hybridSeal(
+        toArrayBuffer(message),
+        senderSecret,
+        recipientID,
+        toArrayBuffer(recipientHybridPublicKey),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected hybridUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientHybridSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      hybridUnseal(
+        toArrayBuffer(sealed),
+        recipientSecret,
+        toArrayBuffer(recipientHybridSeed),
+        senderID,
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected hybridSealForGroupRaw(
+    message: Uint8Array,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      hybridSealForGroup(
+        toArrayBuffer(message),
+        toArrayBuffer(recipientHybridPublicKey),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected hybridUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientHybridSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      hybridUnsealForGroup(
+        toArrayBuffer(sealed),
+        toArrayBuffer(recipientHybridSeed),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
   }
 
   seal<T extends JsonValue>({
