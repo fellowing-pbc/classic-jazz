@@ -401,6 +401,30 @@ describe("invites", () => {
     );
   });
 
+  test("one made in classic mode gets no copy of a key changed in hybrid mode, and no longer joins", async () => {
+    const admin = await newAccount("classic", "Admin");
+    const group = admin.node.createGroup();
+    const invite = group.createInvite("writer");
+    const inviteID = inviteAgentID(invite);
+    await admin.node.syncManager.waitForAllCoValuesSync();
+
+    const adminUpdated = await openAccount("hybrid", admin);
+    const groupForAdmin = await loadCoValueOrFail(adminUpdated, group.id);
+    groupForAdmin.rotateReadKey();
+    const newKey = groupForAdmin.get("readKey")!;
+
+    expect(groupForAdmin.get(`hybridSealerFor_${inviteID}`)).toBeUndefined();
+    expect(names(groupForAdmin)).not.toContain(`${newKey}_for_${inviteID}`);
+    expect(names(groupForAdmin)).not.toContain(
+      `${newKey}_hybridFor_${inviteID}`,
+    );
+    await adminUpdated.syncManager.waitForAllCoValuesSync();
+    const joiner = await newAccount("hybrid", "Joiner");
+    await expect(joiner.node.acceptInvite(group.id, invite)).rejects.toThrow(
+      "Can't add member without read key secret",
+    );
+  });
+
   test("only an admin or manager publishes an invite's hybrid key", async () => {
     const admin = await newAccount("hybrid", "Admin");
     const writer = await newAccount("hybrid", "Writer");

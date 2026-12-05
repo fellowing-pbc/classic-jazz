@@ -76,6 +76,7 @@ An X-Wing key pair comes from a 32-byte seed.
 | --- | --- | --- | --- |
 | `hybridSealer` | an account | the account's hybrid public key | the account |
 | `groupHybridSealer` | a group | `<read key ID>@<hybrid public key>` for that read key | an admin or manager |
+| `hybridSealerFor_<agent ID>` | a group | an invite agent's hybrid public key | an admin or manager |
 | `<key ID>_hybridFor_<account or agent ID>` | a group or account | the key, sealed to that member | whoever may reveal keys today |
 | `<key ID>_hybridSealedFor_<short ID>` | a group | the key, sealed to a parent group's hybrid key | whoever may reveal keys today |
 
@@ -90,7 +91,8 @@ A build from before v2 has no rule for these names and drops them as invalid. It
   - no copy of a new read key to a member without a hybrid key, so a key change leaves the read key under no classic lock;
   - a key sealed to a parent group's hybrid key when the writer isn't a member of the parent and the parent's `groupHybridSealer` is for its current read key, and to its classic sealer otherwise;
   - `groupHybridSealer` on a new group and on each key change.
-- **An agent** other than an account's own has no hybrid key. In hybrid mode, an invite's agent gets no copy of a new read key.
+- **An invite made in hybrid mode** publishes its agent's hybrid key as `hybridSealerFor_<agent ID>`, written with the invite. The agent counts as a member with a hybrid key, so a key change seals the new read key to it and the invite still works after one.
+- **Any other agent**, other than an account's own, has no hybrid key. That covers an invite made in classic mode or by a build from before v2. In hybrid mode it gets no copy of a new read key, so after a key change the invite no longer joins.
 - **A moved group** is one whose current read key has no classic copy, nothing sealed to its classic sealer, a `groupHybridSealer` for that key, and each parent moved and holding it under that parent's current key. A group everyone can read counts as moved. `RawGroup.isHybridSealed()` checks this from record names. `RawGroup.ensureHybridSealing()` moves a group in hybrid mode, for an admin or manager, once its parents have moved, and gives the current key and the write-only keys to members who published a hybrid key since.
 - **An account in hybrid mode** changes its own read key once, when it loads with a classic copy, and seals the new key to its own hybrid key.
 
