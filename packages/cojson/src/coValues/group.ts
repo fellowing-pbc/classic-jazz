@@ -121,6 +121,8 @@ export type GroupShape = {
   hybridSealer?: HybridSealerID;
   // The hybrid twin of groupSealer, derived from the same read key.
   groupHybridSealer?: `${KeyID}@${HybridSealerID}`;
+  // An invite's hybrid public key. Only the admin making the invite holds its secret.
+  [hybridSealerFor: `hybridSealerFor_${AgentID}`]: HybridSealerID;
   [writeKeyFor: `writeKeyFor_${RawAccountID | AgentID}`]: KeyID;
   [revelationFor: `${KeyID}_for_${RawAccountID | AgentID}`]: Sealed<KeySecret>;
   [
@@ -866,7 +868,7 @@ export class RawGroup<
   /**
    * The hybrid public key a member published, or undefined for an account
    * that hasn't published one. An account's own agent uses the account's key.
-   * An agent has none, unless it is this node's own agent.
+   * An invite's agent uses the key published with the invite.
    */
   hybridSealerOf(
     memberKey: RawAccountID | AgentID,
@@ -878,7 +880,7 @@ export class RawGroup<
       const node = this.core.node;
       return memberKey === this.crypto.getAgentID(node.agentSecret)
         ? this.crypto.getHybridSealerID(node.agentSecret)
-        : undefined;
+        : this.get(`hybridSealerFor_${memberKey}`);
     }
 
     const account = this.core.node.getCoValue(memberKey);
@@ -1974,6 +1976,14 @@ export class RawGroup<
 
     const inviteSecret = this.crypto.agentSecretFromSecretSeed(secretSeed);
     const inviteID = this.crypto.getAgentID(inviteSecret);
+
+    if (this.crypto.sealingMode === "hybrid") {
+      this.set(
+        `hybridSealerFor_${inviteID}`,
+        this.crypto.getHybridSealerID(inviteSecret),
+        "trusting",
+      );
+    }
 
     this.addMemberInternal(inviteID, `${role}Invite` as Role);
 

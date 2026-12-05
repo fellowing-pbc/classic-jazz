@@ -4,7 +4,11 @@ import { WasmCrypto as WasmCryptoBeforeHybrid } from "cojson-before-hybrid/crypt
 import { beforeEach, describe, expect, test } from "vitest";
 import type { RawAccountID } from "../coValues/account.js";
 import type { RawCoMap } from "../coValues/coMap.js";
-import type { RawGroup } from "../coValues/group.js";
+import {
+  type InviteSecret,
+  type RawGroup,
+  secretSeedFromInviteSecret,
+} from "../coValues/group.js";
 import type { AgentSecret, KeySecret } from "../crypto/crypto.js";
 import { NapiCrypto } from "../crypto/NapiCrypto.js";
 import { WasmCrypto } from "../crypto/WasmCrypto.js";
@@ -329,6 +333,91 @@ describe("hybrid mode", () => {
     expect(groupForWriter.get(`${readKey}_hybridFor_${admin.accountID}`)).toBe(
       group.get(`${readKey}_hybridFor_${admin.accountID}`),
     );
+  });
+});
+
+describe("invites", () => {
+  function inviteAgentID(invite: InviteSecret) {
+    return hybrid.getAgentID(
+      hybrid.agentSecretFromSecretSeed(secretSeedFromInviteSecret(invite)),
+    );
+  }
+
+  test.each(["classic", "hybrid"] as const)(
+    "an invite still joins after a key change in %s mode",
+    async (build) => {
+      const admin = await newAccount(build, "Admin");
+      const joiner = await newAccount(build, "Joiner");
+      const group = admin.node.createGroup();
+      const invite = group.createInvite("writer");
+      group.rotateReadKey();
+      await admin.node.syncManager.waitForAllCoValuesSync();
+
+      await joiner.node.acceptInvite(group.id, invite);
+
+      const groupForJoiner = await loadCoValueOrFail(joiner.node, group.id);
+      expect(groupForJoiner.myRole()).toBe("writer");
+      expect(groupForJoiner.getCurrentReadKey().secret).toBeDefined();
+    },
+  );
+
+  test("hold their keys under their own hybrid key, never the classic way", async () => {
+    const admin = await newAccount("hybrid", "Admin");
+    const group = admin.node.createGroup();
+    const invite = group.createInvite("writer");
+    const inviteID = inviteAgentID(invite);
+    const firstKey = group.get("readKey")!;
+    group.rotateReadKey();
+    const secondKey = group.get("readKey")!;
+
+    expect(group.get(`hybridSealerFor_${inviteID}`)).toBe(
+      hybrid.getHybridSealerID(
+        hybrid.agentSecretFromSecretSeed(secretSeedFromInviteSecret(invite)),
+      ),
+    );
+    for (const keyID of [firstKey, secondKey]) {
+      expect(names(group)).toContain(`${keyID}_hybridFor_${inviteID}`);
+      expect(names(group)).not.toContain(`${keyID}_for_${inviteID}`);
+    }
+  });
+
+  test("accepting one seals the new member's copy to their hybrid key", async () => {
+    const admin = await newAccount("hybrid", "Admin");
+    const joiner = await newAccount("hybrid", "Joiner");
+    const group = admin.node.createGroup();
+    const invite = group.createInvite("writer");
+    await admin.node.syncManager.waitForAllCoValuesSync();
+
+    await joiner.node.acceptInvite(group.id, invite);
+
+    const groupForJoiner = await loadCoValueOrFail(joiner.node, group.id);
+    const readKey = groupForJoiner.get("readKey")!;
+    expect(groupForJoiner.myRole()).toBe("writer");
+    expect(names(groupForJoiner)).toContain(
+      `${readKey}_hybridFor_${joiner.accountID}`,
+    );
+    expect(names(groupForJoiner)).not.toContain(
+      `${readKey}_for_${joiner.accountID}`,
+    );
+  });
+
+  test("only an admin or manager publishes an invite's hybrid key", async () => {
+    const admin = await newAccount("hybrid", "Admin");
+    const writer = await newAccount("hybrid", "Writer");
+    const { group } = await groupWithMembers(admin, [writer]);
+    const inviteID = inviteAgentID(group.createInvite("reader"));
+    await admin.node.syncManager.waitForAllCoValuesSync();
+    const published = group.get(`hybridSealerFor_${inviteID}`);
+
+    const groupForWriter = await loadCoValueOrFail(writer.node, group.id);
+    groupForWriter.set(
+      `hybridSealerFor_${inviteID}`,
+      hybrid.getHybridSealerID(writer.accountSecret),
+      "trusting",
+    );
+
+    expect(published).toBeDefined();
+    expect(groupForWriter.get(`hybridSealerFor_${inviteID}`)).toBe(published);
   });
 });
 

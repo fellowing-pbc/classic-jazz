@@ -16,6 +16,7 @@ import {
   ParentGroupReference,
   RawCoID,
   getParentGroupId,
+  isAgentID,
 } from "./ids.js";
 import { JsonValue } from "./jsonValue.js";
 import { expectGroup } from "./typeUtils/expectGroup.js";
@@ -312,6 +313,16 @@ function determineValidTransactionsForGroup(
       // An account is its own admin, so this covers an account publishing its key.
       if (!canAdmin(transactorRole)) {
         transaction.markInvalid("Only admins can set hybrid sealers");
+        continue;
+      }
+
+      transaction.markValid();
+      continue;
+    } else if (isInviteHybridSealerField(change.key)) {
+      if (!canAdmin(transactorRole)) {
+        transaction.markInvalid(
+          "Only admins can set an invite's hybrid sealer",
+        );
         continue;
       }
 
@@ -616,6 +627,15 @@ export function isKeyForAccountField(
     (co.startsWith("key_") &&
       (co.includes("_for_sealer") || co.includes("_for_co"))) ||
     co.includes("_for_everyone")
+  );
+}
+
+function isInviteHybridSealerField(
+  key: string,
+): key is `hybridSealerFor_${AgentID}` {
+  return (
+    key.startsWith("hybridSealerFor_") &&
+    isAgentID(key.slice("hybridSealerFor_".length))
   );
 }
 
