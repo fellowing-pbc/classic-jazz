@@ -47,6 +47,7 @@ import {
   FfiConverterOptional,
   FfiConverterUInt32,
   FfiConverterUInt64,
+  FfiConverterUInt8,
   RustBuffer,
   UniffiAbstractObject,
   UniffiError,
@@ -542,6 +543,136 @@ export function getSignerId(secret: string): string /*throws*/ {
   );
 }
 /**
+ * Uniffi-exposed function for sealing a message to a member with X-Wing, from the sender's sealer key.
+ * Returns suite (1 byte) || X-Wing ciphertext (1120 bytes) || XSalsa20-Poly1305 box.
+ */
+export function hybridSeal(
+  message: ArrayBuffer,
+  senderSecret: string,
+  recipientId: string,
+  recipientHybridPublicKey: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal(
+          FfiConverterArrayBuffer.lower(message),
+          FfiConverterString.lower(senderSecret),
+          FfiConverterString.lower(recipientId),
+          FfiConverterArrayBuffer.lower(recipientHybridPublicKey),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for sealing a message to a group's X-Wing key, with no sender.
+ */
+export function hybridSealForGroup(
+  message: ArrayBuffer,
+  recipientHybridPublicKey: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal_for_group(
+          FfiConverterArrayBuffer.lower(message),
+          FfiConverterArrayBuffer.lower(recipientHybridPublicKey),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for the 1216-byte X-Wing public key of a 32-byte secret seed.
+ */
+export function hybridSealerPublicKey(
+  secretSeed: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_sealer_public_key(
+          FfiConverterArrayBuffer.lower(secretSeed),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for opening a seal made by `hybrid_seal`.
+ */
+export function hybridUnseal(
+  sealedMessage: ArrayBuffer,
+  recipientSecret: string,
+  recipientHybridSeed: ArrayBuffer,
+  senderId: string,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal(
+          FfiConverterArrayBuffer.lower(sealedMessage),
+          FfiConverterString.lower(recipientSecret),
+          FfiConverterArrayBuffer.lower(recipientHybridSeed),
+          FfiConverterString.lower(senderId),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for opening a seal made by `hybrid_seal_for_group`.
+ */
+export function hybridUnsealForGroup(
+  sealedMessage: ArrayBuffer,
+  recipientHybridSeed: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal_for_group(
+          FfiConverterArrayBuffer.lower(sealedMessage),
+          FfiConverterArrayBuffer.lower(recipientHybridSeed),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
  * Generate a new Ed25519 signing key using secure random number generation.
  * Returns 32 bytes of raw key material suitable for use with other Ed25519 functions.
  */
@@ -1011,6 +1142,7 @@ export enum CryptoErrorUniffi_Tags {
   InvalidPrefix = 'InvalidPrefix',
   Base58Error = 'Base58Error',
   Base64DecodeError = 'Base64DecodeError',
+  UnknownSuite = 'UnknownSuite',
 }
 export const CryptoErrorUniffi = (() => {
   type InvalidKeyLength__interface = {
@@ -1386,6 +1518,41 @@ export const CryptoErrorUniffi = (() => {
     }
   }
 
+  type UnknownSuite__interface = {
+    tag: CryptoErrorUniffi_Tags.UnknownSuite;
+    inner: Readonly<[/*u8*/ number]>;
+  };
+
+  class UnknownSuite_ extends UniffiError implements UnknownSuite__interface {
+    /**
+     * @private
+     * This field is private and should not be used, use `tag` instead.
+     */
+    readonly [uniffiTypeNameSymbol] = 'CryptoErrorUniffi';
+    readonly tag = CryptoErrorUniffi_Tags.UnknownSuite;
+    readonly inner: Readonly<[/*u8*/ number]>;
+    constructor(v0: /*u8*/ number) {
+      super('CryptoErrorUniffi', 'UnknownSuite');
+      this.inner = Object.freeze([v0]);
+    }
+
+    static new(v0: /*u8*/ number): UnknownSuite_ {
+      return new UnknownSuite_(v0);
+    }
+
+    static instanceOf(obj: any): obj is UnknownSuite_ {
+      return obj.tag === CryptoErrorUniffi_Tags.UnknownSuite;
+    }
+
+    static hasInner(obj: any): obj is UnknownSuite_ {
+      return UnknownSuite_.instanceOf(obj);
+    }
+
+    static getInner(obj: UnknownSuite_): Readonly<[/*u8*/ number]> {
+      return obj.inner;
+    }
+  }
+
   function instanceOf(obj: any): obj is CryptoErrorUniffi {
     return obj[uniffiTypeNameSymbol] === 'CryptoErrorUniffi';
   }
@@ -1403,6 +1570,7 @@ export const CryptoErrorUniffi = (() => {
     InvalidPrefix: InvalidPrefix_,
     Base58Error: Base58Error_,
     Base64DecodeError: Base64DecodeError_,
+    UnknownSuite: UnknownSuite_,
   });
 })();
 
@@ -1452,6 +1620,10 @@ const FfiConverterTypeCryptoErrorUniffi = (() => {
         case 11:
           return new CryptoErrorUniffi.Base64DecodeError(
             FfiConverterString.read(from)
+          );
+        case 12:
+          return new CryptoErrorUniffi.UnknownSuite(
+            FfiConverterUInt8.read(from)
           );
         default:
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -1517,6 +1689,12 @@ const FfiConverterTypeCryptoErrorUniffi = (() => {
           FfiConverterString.write(inner[0], into);
           return;
         }
+        case CryptoErrorUniffi_Tags.UnknownSuite: {
+          ordinalConverter.write(12, into);
+          const inner = value.inner;
+          FfiConverterUInt8.write(inner[0], into);
+          return;
+        }
         default:
           // Throwing from here means that CryptoErrorUniffi_Tags hasn't matched an ordinal.
           throw new UniffiInternalError.UnexpectedEnumCase();
@@ -1575,6 +1753,12 @@ const FfiConverterTypeCryptoErrorUniffi = (() => {
           const inner = value.inner;
           let size = ordinalConverter.allocationSize(11);
           size += FfiConverterString.allocationSize(inner[0]);
+          return size;
+        }
+        case CryptoErrorUniffi_Tags.UnknownSuite: {
+          const inner = value.inner;
+          let size = ordinalConverter.allocationSize(12);
+          size += FfiConverterUInt8.allocationSize(inner[0]);
           return size;
         }
         default:
@@ -2792,6 +2976,46 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_cojson_core_rn_checksum_func_get_signer_id'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal() !==
+    1393
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_hybrid_seal'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal_for_group() !==
+    26041
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_hybrid_seal_for_group'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_sealer_public_key() !==
+    6258
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_hybrid_sealer_public_key'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal() !==
+    55101
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_hybrid_unseal'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal_for_group() !==
+    41344
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_hybrid_unseal_for_group'
     );
   }
   if (

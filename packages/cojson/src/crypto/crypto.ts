@@ -7,6 +7,7 @@ import {
   ActiveSessionID,
   DeleteSessionID,
 } from "../ids.js";
+import { base64URLtoBytes, bytesToBase64url } from "../base64url.js";
 import { Stringified, parseJSON, stableStringify } from "../jsonStringify.js";
 import { JsonValue } from "../jsonValue.js";
 import { logger } from "../logger.js";
@@ -27,6 +28,25 @@ export type Sealed<T> = `sealed_U${string}` & { __type: T };
 export type SealedForGroup<T> = `sealedForGroup_U${string}` & { __type: T };
 
 export type AgentSecret = `${SealerSecret}/${SignerSecret}`;
+
+// Hybrid sealing: X-Wing (X25519 + ML-KEM-768). Format: crates/cojson-core/FORMAT-V2.md.
+// The full 1216-byte public key, where a record's value carries it.
+export type HybridSealerID = `hybridSealer_U${string}`;
+// The first 16 bytes of the key's BLAKE3 hash, where a record's name carries it.
+export type HybridSealerShortID = `hybridSealer_z${string}`;
+// Sealed to a member, from the sender's sealer key.
+export type HybridSealed<T> = `hybridSealed_U${string}` & { __type: T };
+// Sealed to a group's hybrid key, with no sender.
+export type HybridSealedForGroup<T> = `hybridSealedForGroup_U${string}` & {
+  __type: T;
+};
+
+/**
+ * `classic` writes only today's X25519 seals, which every build can open.
+ * `hybrid` seals with X-Wing to every recipient that has a hybrid key.
+ * Both read both.
+ */
+export type SealingMode = "classic" | "hybrid";
 
 export const textEncoder = new TextEncoder();
 export const textDecoder = new TextDecoder();
@@ -207,6 +227,185 @@ export abstract class CryptoProvider<Blake3State = any> {
     nOnceMaterial: { in: RawCoID; tx: TransactionID },
   ): T | undefined;
 
+  sealingMode: SealingMode = "classic";
+
+  protected abstract hybridSealerPublicKeyRaw(
+    secretSeed: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract hybridSealRaw(
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract hybridUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientHybridSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract hybridSealForGroupRaw(
+    message: Uint8Array,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract hybridUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientHybridSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  /**
+   * The X-Wing seed comes from the signer secret, so an account needs nothing
+   * new stored or backed up. Breaking X25519 or Ed25519 reveals neither input:
+   * a signer secret is a seed that the public signer key is a hash away from.
+   */
+  hybridSecretSeed(agentSecret: AgentSecret): Uint8Array {
+    const signerSecret = this.getAgentSignerSecret(agentSecret);
+    const sealerSecret = this.getAgentSealerSecret(agentSecret);
+    const signerBytes = base58.decode(
+      signerSecret.substring("signerSecret_z".length),
+    );
+    const sealerBytes = base58.decode(
+      sealerSecret.substring("sealerSecret_z".length),
+    );
+    const input = new Uint8Array(signerBytes.length + sealerBytes.length);
+    input.set(signerBytes);
+    input.set(sealerBytes, signerBytes.length);
+    return this.blake3HashOnceWithContext(input, {
+      context: textEncoder.encode("hybridSealer"),
+    });
+  }
+
+  hybridSealerIdCache = new Map<AgentSecret, HybridSealerID>();
+  getHybridSealerID(agentSecret: AgentSecret): HybridSealerID {
+    let id = this.hybridSealerIdCache.get(agentSecret);
+    if (!id) {
+      id = hybridSealerIDFromBytes(
+        this.hybridSealerPublicKeyRaw(this.hybridSecretSeed(agentSecret)),
+      );
+      this.hybridSealerIdCache.set(agentSecret, id);
+    }
+    return id;
+  }
+
+  hybridSealerShortID(id: HybridSealerID): HybridSealerShortID {
+    return `hybridSealer_z${base58.encode(
+      this.blake3HashOnce(hybridSealerBytes(id)).slice(0, 16),
+    )}`;
+  }
+
+  // Derived from the read key itself, never from the group's X25519 secret,
+  // which anyone who breaks X25519 can recover from the group's sealer ID.
+  groupHybridSealerFromReadKey(readKeySecret: KeySecret): {
+    publicKey: HybridSealerID;
+    seed: Uint8Array;
+  } {
+    const seed = this.blake3HashOnceWithContext(
+      textEncoder.encode(readKeySecret),
+      { context: textEncoder.encode("groupHybridSealer") },
+    );
+    return {
+      seed,
+      publicKey: hybridSealerIDFromBytes(this.hybridSealerPublicKeyRaw(seed)),
+    };
+  }
+
+  sealHybrid<T extends JsonValue>({
+    message,
+    from,
+    to,
+    toHybrid,
+    nOnceMaterial,
+  }: {
+    message: T;
+    from: SealerSecret;
+    to: SealerID;
+    toHybrid: HybridSealerID;
+    nOnceMaterial: { in: RawCoID; tx: TransactionID };
+  }): HybridSealed<T> {
+    return `hybridSealed_U${bytesToBase64url(
+      this.hybridSealRaw(
+        textEncoder.encode(stableStringify(message)),
+        from,
+        to,
+        hybridSealerBytes(toHybrid),
+        textEncoder.encode(stableStringify(nOnceMaterial)),
+      ),
+    )}` as HybridSealed<T>;
+  }
+
+  unsealHybrid<T extends JsonValue>(
+    sealed: HybridSealed<T>,
+    recipient: AgentSecret,
+    from: SealerID,
+    nOnceMaterial: { in: RawCoID; tx: TransactionID },
+  ): T | undefined {
+    try {
+      return JSON.parse(
+        textDecoder.decode(
+          this.hybridUnsealRaw(
+            base64URLtoBytes(sealed.substring("hybridSealed_U".length)),
+            this.getAgentSealerSecret(recipient),
+            this.hybridSecretSeed(recipient),
+            from,
+            textEncoder.encode(stableStringify(nOnceMaterial)),
+          ),
+        ),
+      ) as T;
+    } catch (e) {
+      logger.error("Failed to decrypt/parse hybrid sealed message", { err: e });
+      return undefined;
+    }
+  }
+
+  sealHybridForGroup<T extends JsonValue>({
+    message,
+    to,
+    nOnceMaterial,
+  }: {
+    message: T;
+    to: HybridSealerID;
+    nOnceMaterial: { in: RawCoID; tx: TransactionID };
+  }): HybridSealedForGroup<T> {
+    return `hybridSealedForGroup_U${bytesToBase64url(
+      this.hybridSealForGroupRaw(
+        textEncoder.encode(stableStringify(message)),
+        hybridSealerBytes(to),
+        textEncoder.encode(stableStringify(nOnceMaterial)),
+      ),
+    )}` as HybridSealedForGroup<T>;
+  }
+
+  unsealHybridForGroup<T extends JsonValue>(
+    sealed: HybridSealedForGroup<T>,
+    groupHybridSeed: Uint8Array,
+    nOnceMaterial: { in: RawCoID; tx: TransactionID },
+  ): T | undefined {
+    try {
+      return JSON.parse(
+        textDecoder.decode(
+          this.hybridUnsealForGroupRaw(
+            base64URLtoBytes(sealed.substring("hybridSealedForGroup_U".length)),
+            groupHybridSeed,
+            textEncoder.encode(stableStringify(nOnceMaterial)),
+          ),
+        ),
+      ) as T;
+    } catch (e) {
+      logger.error("Failed to decrypt/parse hybrid sealed for group message", {
+        err: e,
+      });
+      return undefined;
+    }
+  }
+
   // Derive group sealer deterministically from read key
   // This ensures concurrent migrations by different admins produce the same result
   groupSealerFromReadKey(readKeySecret: KeySecret): {
@@ -297,6 +496,14 @@ export abstract class CryptoProvider<Blake3State = any> {
     maxTxSize?: number,
     skipVerify?: boolean,
   ): SessionMapImpl;
+}
+
+function hybridSealerIDFromBytes(publicKey: Uint8Array): HybridSealerID {
+  return `hybridSealer_U${bytesToBase64url(publicKey)}`;
+}
+
+function hybridSealerBytes(id: HybridSealerID): Uint8Array {
+  return base64URLtoBytes(id.substring("hybridSealer_U".length));
 }
 
 export type Hash = `hash_z${string}`;

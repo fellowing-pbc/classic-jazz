@@ -2498,6 +2498,9 @@ importers:
       '@opentelemetry/sdk-metrics':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
+      cojson-before-hybrid:
+        specifier: npm:@fellowing/cojson@0.20.19-fellowing.8
+        version: '@fellowing/cojson@0.20.19-fellowing.8(react-native@0.81.5(@babel/core@7.29.13)(@react-native-community/cli@21.0.0(bufferutil@4.2.0)(typescript@6.0.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.0(@babel/core@7.29.13)(bufferutil@4.2.0)(utf-8-validate@6.0.6))(@types/react@19.1.0)(bufferutil@4.2.0)(react@19.1.0)(utf-8-validate@6.0.6))(react@19.1.0)'
       libsql:
         specifier: ^0.5.13
         version: 0.5.29
@@ -5477,6 +5480,68 @@ packages:
   '@faker-js/faker@10.6.0':
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
+
+  '@fellowing/cojson-core-napi-darwin-arm64@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-/Hxp7tFPpnPPpYu9kke+Yf3knrG28KGXJo/dDaodxPB3rmeSVCXb6cX0bYlwOFWfSoJDTmzaehZpLGOJPNeUvg==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@fellowing/cojson-core-napi-darwin-x64@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-yexIjixeJGmEc56jg4Y+te0AHIH5tvWJsNpzdYJG7HbddU6WtzLkoaDnz3dGIlF+AwanR1FdIz3kuRjBZbHxVA==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@fellowing/cojson-core-napi-linux-arm-gnueabihf@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-mB9u6kj1LhEvjgv/KhX6KZ/z4pnMHJwnE3yLvFntxEiLtzNI9zVF3X+IEqRnPl2g+TnHfh4SjRyqrF8eIPoaWA==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [arm]
+    os: [linux]
+
+  '@fellowing/cojson-core-napi-linux-arm64-gnu@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-/IM5DfC7HYVxYfUcawOPc+9W0YzLlYAoi1mSwPeoC0vF92jhjgmLdxnJrHDwoxWHywq8lxg5udPGkolLQ8DlSg==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@fellowing/cojson-core-napi-linux-arm64-musl@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-Jp7fZS7WXXxqKbU7u3NgjH2HJMEWsvaNnTxTk9GEA451y3y98VLBEH7UJJcqgZiTzUXxGoEZcY6IGFjIa8u+Hg==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@fellowing/cojson-core-napi-linux-x64-gnu@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-avAoHP36ml4OwytzHZ/6aKbsgPRRiezRBh14ujBsFbt1GRmMM9wc7EET6iQbyxVNPXkF7QP3okhknu7w+vnm9Q==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@fellowing/cojson-core-napi-linux-x64-musl@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-Cgn+RyBYNctqZD1k/hA2Xs+xhrZxoql423Sb3IBTJjfJ4TjYUFos9DOov+uGQ7fkorjIjaGO/v1pUN7KNCYV3w==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@fellowing/cojson-core-napi@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-qBMh7RM5Nqe0M6LH+cKKCc3HW8HJTSSQN1NGngxD469dapAqjmI+y0YOOtLejK9MsxJ4hewoZchLqEzzOwthZQ==}
+    engines: {node: '>= 12.22.0 < 13 || >= 14.17.0 < 15 || >= 15.12.0 < 16 || >= 16.0.0'}
+
+  '@fellowing/cojson-core-rn@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-OmuGOMewsEFgTRDIQtpWmVaV/qUNJ2jrKQS7+aFtoDPfzITW8APUL9KHN/Wdi9P9Ig0ghFtUhygUXMnwYumJGg==}
+    peerDependencies:
+      react: 19.1.0
+      react-native: '*'
+
+  '@fellowing/cojson-core-wasm@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-m8Xmas+xiyElPe4R4vMwqCMvtLSrncLIiryqcG55SpXt5/Hh5Us76E+agU+zP8xjkpgYOUBbJsTICSWerKasYQ==}
+
+  '@fellowing/cojson@0.20.19-fellowing.8':
+    resolution: {integrity: sha512-0bWuNkx5clJjE+H2hHeAfyqh8/w70kzHx+BLve6RZlPGA0bGyUUKvJAZwv4ob/Vs6puYyF6PUndGUIN7v9snBw==}
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -22152,6 +22217,58 @@ snapshots:
       js-yaml: 4.3.2
 
   '@faker-js/faker@10.6.0': {}
+
+  '@fellowing/cojson-core-napi-darwin-arm64@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-darwin-x64@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-linux-arm-gnueabihf@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-linux-arm64-gnu@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-linux-arm64-musl@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-linux-x64-gnu@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi-linux-x64-musl@0.20.19-fellowing.8':
+    optional: true
+
+  '@fellowing/cojson-core-napi@0.20.19-fellowing.8':
+    optionalDependencies:
+      '@fellowing/cojson-core-napi-darwin-arm64': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-darwin-x64': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-linux-arm-gnueabihf': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-linux-arm64-gnu': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-linux-arm64-musl': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-linux-x64-gnu': 0.20.19-fellowing.8
+      '@fellowing/cojson-core-napi-linux-x64-musl': 0.20.19-fellowing.8
+
+  '@fellowing/cojson-core-rn@0.20.19-fellowing.8(react-native@0.81.5(@babel/core@7.29.13)(@react-native-community/cli@21.0.0(bufferutil@4.2.0)(typescript@6.0.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.0(@babel/core@7.29.13)(bufferutil@4.2.0)(utf-8-validate@6.0.6))(@types/react@19.1.0)(bufferutil@4.2.0)(react@19.1.0)(utf-8-validate@6.0.6))(react@19.1.0)':
+    dependencies:
+      react: 19.1.0
+      react-native: 0.81.5(@babel/core@7.29.13)(@react-native-community/cli@21.0.0(bufferutil@4.2.0)(typescript@6.0.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.0(@babel/core@7.29.13)(bufferutil@4.2.0)(utf-8-validate@6.0.6))(@types/react@19.1.0)(bufferutil@4.2.0)(react@19.1.0)(utf-8-validate@6.0.6)
+      uniffi-bindgen-react-native: 0.29.3-1(patch_hash=651a1477b2643feac62679f63fd8996d65d416d6b2f5ee7f84fea45a8561bacb)
+
+  '@fellowing/cojson-core-wasm@0.20.19-fellowing.8': {}
+
+  '@fellowing/cojson@0.20.19-fellowing.8(react-native@0.81.5(@babel/core@7.29.13)(@react-native-community/cli@21.0.0(bufferutil@4.2.0)(typescript@6.0.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.0(@babel/core@7.29.13)(bufferutil@4.2.0)(utf-8-validate@6.0.6))(@types/react@19.1.0)(bufferutil@4.2.0)(react@19.1.0)(utf-8-validate@6.0.6))(react@19.1.0)':
+    dependencies:
+      '@noble/hashes': 2.4.0
+      '@opentelemetry/api': 1.10.0
+      '@scure/base': 2.4.0
+      cojson-core-napi: '@fellowing/cojson-core-napi@0.20.19-fellowing.8'
+      cojson-core-rn: '@fellowing/cojson-core-rn@0.20.19-fellowing.8(react-native@0.81.5(@babel/core@7.29.13)(@react-native-community/cli@21.0.0(bufferutil@4.2.0)(typescript@6.0.2)(utf-8-validate@6.0.6))(@react-native/metro-config@0.83.0(@babel/core@7.29.13)(bufferutil@4.2.0)(utf-8-validate@6.0.6))(@types/react@19.1.0)(bufferutil@4.2.0)(react@19.1.0)(utf-8-validate@6.0.6))(react@19.1.0)'
+      cojson-core-wasm: '@fellowing/cojson-core-wasm@0.20.19-fellowing.8'
+      unicode-segmenter: 0.17.3
+    transitivePeerDependencies:
+      - react
+      - react-native
 
   '@floating-ui/core@1.8.0':
     dependencies:

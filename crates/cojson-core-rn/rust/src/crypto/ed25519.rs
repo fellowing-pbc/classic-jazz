@@ -25,6 +25,8 @@ pub enum CryptoErrorUniffi {
     Base58Error(String),
     #[error("Invalid base64: {0}")]
     Base64DecodeError(String),
+    #[error("Unknown sealing suite {0}")]
+    UnknownSuite(u8),
 }
 
 impl From<CryptoError> for CryptoErrorUniffi {
@@ -44,6 +46,7 @@ impl From<CryptoError> for CryptoErrorUniffi {
                 CryptoErrorUniffi::InvalidPrefix(prefix.to_string(), field.to_string())
             }
             CryptoError::Base58Error(error) => CryptoErrorUniffi::Base58Error(error),
+            CryptoError::UnknownSuite(suite) => CryptoErrorUniffi::UnknownSuite(suite),
         }
     }
 }

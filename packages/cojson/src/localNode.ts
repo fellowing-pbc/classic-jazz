@@ -342,19 +342,39 @@ export class LocalNode {
 
     rawAccount.set(accountAgentID, "admin", "trusting");
 
+    const hybridSealer = crypto.getHybridSealerID(initialAgentSecret);
+    rawAccount.set("hybridSealer", hybridSealer, "trusting");
+
     const readKey = crypto.newRandomKeySecret();
+    const nOnceMaterial = {
+      in: rawAccount.id,
+      tx: rawAccount.core.nextTransactionID(),
+    };
 
-    const sealed = crypto.seal({
-      message: readKey.secret,
-      from: crypto.getAgentSealerSecret(initialAgentSecret),
-      to: crypto.getAgentSealerID(accountAgentID),
-      nOnceMaterial: {
-        in: rawAccount.id,
-        tx: rawAccount.core.nextTransactionID(),
-      },
-    });
-
-    rawAccount.set(`${readKey.id}_for_${accountAgentID}`, sealed, "trusting");
+    if (crypto.sealingMode === "hybrid") {
+      rawAccount.set(
+        `${readKey.id}_hybridFor_${accountAgentID}`,
+        crypto.sealHybrid({
+          message: readKey.secret,
+          from: crypto.getAgentSealerSecret(initialAgentSecret),
+          to: crypto.getAgentSealerID(accountAgentID),
+          toHybrid: hybridSealer,
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    } else {
+      rawAccount.set(
+        `${readKey.id}_for_${accountAgentID}`,
+        crypto.seal({
+          message: readKey.secret,
+          from: crypto.getAgentSealerSecret(initialAgentSecret),
+          to: crypto.getAgentSealerID(accountAgentID),
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    }
 
     rawAccount.set("readKey", readKey.id, "trusting");
 
@@ -494,6 +514,17 @@ export class LocalNode {
           "Account secret does not match expected agent ID in account",
         );
       }
+
+      // An account from before hybrid sealing publishes its hybrid key the
+      // first time it loads on a build that has it.
+      if (!account.get("hybridSealer")) {
+        account.set(
+          "hybridSealer",
+          crypto.getHybridSealerID(accountSecret),
+          "trusting",
+        );
+      }
+      account.ensureHybridSealing();
 
       const profileID = account.get("profile");
       if (!profileID) {
@@ -801,6 +832,14 @@ export class LocalNode {
       inviteAgentSecret,
     );
 
+    // The invite's node needs the account to seal to its hybrid key.
+    if (account instanceof ControlledAccount) {
+      await groupCoreAsDifferentAgent.node.loadVerifiedStateFrom(
+        this,
+        account.id,
+      );
+    }
+
     const groupAsInvite = expectGroup(
       groupCoreAsDifferentAgent.getCurrentContent(),
     );
@@ -919,20 +958,39 @@ export class LocalNode {
     group.set(account.id, "admin", "trusting");
 
     const readKey = this.crypto.newRandomKeySecret();
+    const nOnceMaterial = {
+      in: groupCoValue.id,
+      tx: groupCoValue.nextTransactionID(),
+    };
+    const hybridSealer =
+      this.crypto.sealingMode === "hybrid"
+        ? group.hybridSealerOf(account.id)
+        : undefined;
 
-    group.set(
-      `${readKey.id}_for_${account.id}`,
-      this.crypto.seal({
-        message: readKey.secret,
-        from: account.currentSealerSecret(),
-        to: account.currentSealerID(),
-        nOnceMaterial: {
-          in: groupCoValue.id,
-          tx: groupCoValue.nextTransactionID(),
-        },
-      }),
-      "trusting",
-    );
+    if (hybridSealer) {
+      group.set(
+        `${readKey.id}_hybridFor_${account.id}`,
+        this.crypto.sealHybrid({
+          message: readKey.secret,
+          from: account.currentSealerSecret(),
+          to: account.currentSealerID(),
+          toHybrid: hybridSealer,
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    } else {
+      group.set(
+        `${readKey.id}_for_${account.id}`,
+        this.crypto.seal({
+          message: readKey.secret,
+          from: account.currentSealerSecret(),
+          to: account.currentSealerID(),
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    }
 
     group.set("readKey", readKey.id, "trusting");
 
@@ -944,6 +1002,9 @@ export class LocalNode {
       formatGroupSealerValue(readKey.id, groupSealer.publicKey),
       "trusting",
     );
+    if (this.crypto.sealingMode === "hybrid") {
+      group.setGroupHybridSealer(readKey.id, readKey.secret);
+    }
 
     return group;
   }
