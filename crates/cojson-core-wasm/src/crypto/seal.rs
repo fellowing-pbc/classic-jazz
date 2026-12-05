@@ -1,3 +1,4 @@
+use cojson_core::crypto::hybrid_seal as hybrid_seal_crypto;
 use cojson_core::crypto::seal as seal_crypto;
 use wasm_bindgen::prelude::*;
 
@@ -79,6 +80,77 @@ pub fn unseal_for_group(
     Ok(seal_crypto::unseal_for_group(
         sealed_message,
         recipient_secret,
+        nonce_material,
+    )?)
+}
+
+/// WASM-exposed function for the 1216-byte X-Wing public key of a 32-byte secret seed.
+#[wasm_bindgen(js_name = hybridSealerPublicKey)]
+pub fn hybrid_sealer_public_key(secret_seed: &[u8]) -> Result<Box<[u8]>, JsError> {
+    Ok(hybrid_seal_crypto::hybrid_sealer_public_key(secret_seed)?)
+}
+
+/// WASM-exposed function for sealing a message to a member with X-Wing, from the sender's sealer key.
+/// Returns suite (1 byte) || X-Wing ciphertext (1120 bytes) || XSalsa20-Poly1305 box.
+#[wasm_bindgen(js_name = hybridSeal)]
+pub fn hybrid_seal(
+    message: &[u8],
+    sender_secret: &str,
+    recipient_id: &str,
+    recipient_hybrid_public_key: &[u8],
+    nonce_material: &[u8],
+) -> Result<Box<[u8]>, JsError> {
+    Ok(hybrid_seal_crypto::hybrid_seal(
+        message,
+        sender_secret,
+        recipient_id,
+        recipient_hybrid_public_key,
+        nonce_material,
+    )?)
+}
+
+/// WASM-exposed function for opening a seal made by `hybridSeal`.
+#[wasm_bindgen(js_name = hybridUnseal)]
+pub fn hybrid_unseal(
+    sealed_message: &[u8],
+    recipient_secret: &str,
+    recipient_hybrid_seed: &[u8],
+    sender_id: &str,
+    nonce_material: &[u8],
+) -> Result<Box<[u8]>, JsError> {
+    Ok(hybrid_seal_crypto::hybrid_unseal(
+        sealed_message,
+        recipient_secret,
+        recipient_hybrid_seed,
+        sender_id,
+        nonce_material,
+    )?)
+}
+
+/// WASM-exposed function for sealing a message to a group's X-Wing key, with no sender.
+#[wasm_bindgen(js_name = hybridSealForGroup)]
+pub fn hybrid_seal_for_group(
+    message: &[u8],
+    recipient_hybrid_public_key: &[u8],
+    nonce_material: &[u8],
+) -> Result<Box<[u8]>, JsError> {
+    Ok(hybrid_seal_crypto::hybrid_seal_for_group(
+        message,
+        recipient_hybrid_public_key,
+        nonce_material,
+    )?)
+}
+
+/// WASM-exposed function for opening a seal made by `hybridSealForGroup`.
+#[wasm_bindgen(js_name = hybridUnsealForGroup)]
+pub fn hybrid_unseal_for_group(
+    sealed_message: &[u8],
+    recipient_hybrid_seed: &[u8],
+    nonce_material: &[u8],
+) -> Result<Box<[u8]>, JsError> {
+    Ok(hybrid_seal_crypto::hybrid_unseal_for_group(
+        sealed_message,
+        recipient_hybrid_seed,
         nonce_material,
     )?)
 }

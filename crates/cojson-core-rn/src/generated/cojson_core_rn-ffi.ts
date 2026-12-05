@@ -264,6 +264,38 @@ interface NativeModuleInterface {
     secret: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal(
+    message: Uint8Array,
+    senderSecret: Uint8Array,
+    recipientId: Uint8Array,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal_for_group(
+    message: Uint8Array,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_hybrid_sealer_public_key(
+    secretSeed: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal(
+    sealedMessage: Uint8Array,
+    recipientSecret: Uint8Array,
+    recipientHybridSeed: Uint8Array,
+    senderId: Uint8Array,
+    nonceMaterial: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal_for_group(
+    sealedMessage: Uint8Array,
+    recipientHybridSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
   ubrn_uniffi_cojson_core_rn_fn_func_new_ed25519_signing_key(
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
@@ -340,6 +372,11 @@ interface NativeModuleInterface {
   ubrn_uniffi_cojson_core_rn_checksum_func_generate_nonce(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_get_sealer_id(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_get_signer_id(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal_for_group(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_sealer_public_key(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal_for_group(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_new_ed25519_signing_key(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_new_x25519_private_key(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_seal(): number;
