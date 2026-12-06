@@ -11,6 +11,11 @@ import {
   getSignerId,
   newEd25519SigningKey,
   newX25519PrivateKey,
+  hybridSeal,
+  hybridSealForGroup,
+  hybridSealerPublicKey,
+  hybridUnseal,
+  hybridUnsealForGroup,
   seal,
   sealForGroup,
   shortHash,
@@ -180,6 +185,58 @@ export class WasmCrypto extends CryptoProvider<Blake3State> {
         textEncoder.encode(stableStringify(nOnceMaterial)),
       ),
     ) as Stringified<T>;
+  }
+
+  protected hybridSealerPublicKeyRaw(secretSeed: Uint8Array): Uint8Array {
+    return hybridSealerPublicKey(secretSeed);
+  }
+
+  protected hybridSealRaw(
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return hybridSeal(
+      message,
+      senderSecret,
+      recipientID,
+      recipientHybridPublicKey,
+      nonceMaterial,
+    );
+  }
+
+  protected hybridUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientHybridSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return hybridUnseal(
+      sealed,
+      recipientSecret,
+      recipientHybridSeed,
+      senderID,
+      nonceMaterial,
+    );
+  }
+
+  protected hybridSealForGroupRaw(
+    message: Uint8Array,
+    recipientHybridPublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return hybridSealForGroup(message, recipientHybridPublicKey, nonceMaterial);
+  }
+
+  protected hybridUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientHybridSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return hybridUnsealForGroup(sealed, recipientHybridSeed, nonceMaterial);
   }
 
   seal<T extends JsonValue>({

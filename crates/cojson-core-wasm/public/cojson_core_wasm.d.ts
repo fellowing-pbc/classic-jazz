@@ -239,6 +239,32 @@ export function getSealerId(secret: Uint8Array | number[]): string;
  */
 export function getSignerId(secret: Uint8Array | number[]): string;
 
+/**
+ * WASM-exposed function for sealing a message to a member with X-Wing, from the sender's sealer key.
+ * Returns suite (1 byte) || X-Wing ciphertext (1120 bytes) || XSalsa20-Poly1305 box.
+ */
+export function hybridSeal(message: Uint8Array | number[], sender_secret: string, recipient_id: string, recipient_hybrid_public_key: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for sealing a message to a group's X-Wing key, with no sender.
+ */
+export function hybridSealForGroup(message: Uint8Array | number[], recipient_hybrid_public_key: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for the 1216-byte X-Wing public key of a 32-byte secret seed.
+ */
+export function hybridSealerPublicKey(secret_seed: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for opening a seal made by `hybridSeal`.
+ */
+export function hybridUnseal(sealed_message: Uint8Array | number[], recipient_secret: string, recipient_hybrid_seed: Uint8Array | number[], sender_id: string, nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for opening a seal made by `hybridSealForGroup`.
+ */
+export function hybridUnsealForGroup(sealed_message: Uint8Array | number[], recipient_hybrid_seed: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
 export function init(): void;
 
 /**
@@ -362,6 +388,11 @@ export interface InitOutput {
     readonly generateNonce: (a: number, b: number) => [number, number];
     readonly getSealerId: (a: number, b: number) => [number, number, number, number];
     readonly getSignerId: (a: number, b: number) => [number, number, number, number];
+    readonly hybridSeal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly hybridSealForGroup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly hybridSealerPublicKey: (a: number, b: number) => [number, number, number, number];
+    readonly hybridUnseal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly hybridUnsealForGroup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly init: () => void;
     readonly newEd25519SigningKey: () => [number, number];
     readonly newX25519PrivateKey: () => [number, number];

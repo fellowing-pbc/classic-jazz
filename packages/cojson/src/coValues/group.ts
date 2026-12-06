@@ -9,6 +9,10 @@ import type { CoValueUniqueness } from "../coValueCore/verifiedState.js";
 import type {
   CryptoProvider,
   Encrypted,
+  HybridSealed,
+  HybridSealedForGroup,
+  HybridSealerID,
+  HybridSealerShortID,
   KeyID,
   KeySecret,
   Sealed,
@@ -30,6 +34,7 @@ import {
   AccountRole,
   Role,
   isAccountRole,
+  isKeyForAccountField,
   isKeyForKeyField,
 } from "../permissions.js";
 import { accountOrAgentIDfromSessionID } from "../typeUtils/accountOrAgentIDfromSessionID.js";
@@ -89,6 +94,12 @@ function extractReadKeyID(groupSealerValue: string): KeyID | undefined {
   return undefined;
 }
 
+function extractHybridSealerID(groupHybridSealerValue: string): HybridSealerID {
+  return groupHybridSealerValue.substring(
+    groupHybridSealerValue.indexOf("@") + 1,
+  ) as HybridSealerID;
+}
+
 export type ParentGroupReferenceRole =
   | "revoked"
   | "extend"
@@ -106,8 +117,17 @@ export type GroupShape = {
   // Group-level asymmetric encryption key (public portion only)
   // Private key is derived from readKey, not stored
   groupSealer?: `${KeyID}@${SealerID}`;
+  // On an account: its hybrid public key, from the account secret.
+  hybridSealer?: HybridSealerID;
+  // The hybrid twin of groupSealer, derived from the same read key.
+  groupHybridSealer?: `${KeyID}@${HybridSealerID}`;
+  // An invite's hybrid public key. Only the admin making the invite holds its secret.
+  [hybridSealerFor: `hybridSealerFor_${AgentID}`]: HybridSealerID;
   [writeKeyFor: `writeKeyFor_${RawAccountID | AgentID}`]: KeyID;
   [revelationFor: `${KeyID}_for_${RawAccountID | AgentID}`]: Sealed<KeySecret>;
+  [
+    hybridRevelationFor: `${KeyID}_hybridFor_${RawAccountID | AgentID}`
+  ]: HybridSealed<KeySecret>;
   [revelationFor: `${KeyID}_for_${Everyone}`]: KeySecret;
   [oldKeyForNewKey: `${KeyID}_for_${KeyID}`]: Encrypted<
     KeySecret,
@@ -116,6 +136,9 @@ export type GroupShape = {
   // Key revelations encrypted to group sealer (from non-members extending child groups)
   // Using _sealedFor_ prefix to distinguish from _for_ patterns used for member/key revelations
   [keyForSealer: `${KeyID}_sealedFor_${SealerID}`]: SealedForGroup<KeySecret>;
+  [
+    keyForHybridSealer: `${KeyID}_hybridSealedFor_${HybridSealerShortID}`
+  ]: HybridSealedForGroup<KeySecret>;
   [parent: ParentGroupReference]: ParentGroupReferenceRole;
   [child: ChildGroupReference]: "revoked" | "extend";
 };
@@ -212,6 +235,38 @@ function healMissingGroupSealer(group: RawGroup) {
   );
 }
 
+/**
+ * In hybrid mode, an admin or manager gives the group a hybrid sealer for its
+ * current read key, so a non-member can seal to it.
+ */
+function healGroupHybridSealer(group: RawGroup) {
+  if (group.core.node.crypto.sealingMode !== "hybrid") {
+    return;
+  }
+
+  const readKeyId = group.get("readKey");
+  if (!readKeyId || hybridSealerReadKeyID(group) === readKeyId) {
+    return;
+  }
+
+  const directRole = group.get(group.core.node.getCurrentAccountOrAgentID());
+  if (directRole !== "admin" && directRole !== "manager") {
+    return;
+  }
+
+  const readKeySecret = group.getReadKey(readKeyId);
+  if (!readKeySecret) {
+    return;
+  }
+
+  group.setGroupHybridSealer(readKeyId, readKeySecret);
+}
+
+function hybridSealerReadKeyID(group: RawGroup): KeyID | undefined {
+  const value = group.get("groupHybridSealer");
+  return value ? extractReadKeyID(value) : undefined;
+}
+
 function needsKeyRotation(group: RawGroup) {
   const myRole = group.myRole();
 
@@ -273,7 +328,8 @@ function revokedMemberHoldsReadKey(group: RawGroup) {
     .some(
       (memberKey) =>
         group.get(memberKey) === "revoked" &&
-        group.get(`${readKeyId}_for_${memberKey}`) !== undefined,
+        (group.get(`${readKeyId}_for_${memberKey}`) !== undefined ||
+          group.get(`${readKeyId}_hybridFor_${memberKey}`) !== undefined),
     );
 }
 
@@ -473,6 +529,7 @@ export class RawGroup<
       rotateReadKeyIfRevokedMemberHoldsIt(this);
       healMissingKeyForEveryone(this);
       healMissingGroupSealer(this);
+      healGroupHybridSealer(this);
     };
 
     // We need the group and their parents to be completely downloaded to correctly handle the migrations
@@ -676,6 +733,10 @@ export class RawGroup<
       throw new Error("Agent should not be everyone");
     }
 
+    // Read from the account itself, since this node may not have loaded it.
+    const hybridSealer =
+      typeof account === "string" ? undefined : account.publishedHybridSealer();
+
     /**
      * WriteOnly members can only see their own changes.
      *
@@ -704,7 +765,7 @@ export class RawGroup<
         );
       }
 
-      this.internalCreateWriteOnlyKeyForMember(memberKey, agent);
+      this.internalCreateWriteOnlyKeyForMember(memberKey, agent, hybridSealer);
     } else {
       const currentReadKey = this.getCurrentReadKey();
 
@@ -725,6 +786,8 @@ export class RawGroup<
         agent,
         currentReadKey.id,
         currentReadKey.secret,
+        "existingKey",
+        hybridSealer,
       );
 
       for (const keyID of this.getWriteOnlyKeys()) {
@@ -735,7 +798,14 @@ export class RawGroup<
           continue;
         }
 
-        this.storeKeyRevelationForMember(memberKey, agent, keyID, secret);
+        this.storeKeyRevelationForMember(
+          memberKey,
+          agent,
+          keyID,
+          secret,
+          "existingKey",
+          hybridSealer,
+        );
       }
     }
   }
@@ -743,6 +813,7 @@ export class RawGroup<
   private internalCreateWriteOnlyKeyForMember(
     memberKey: RawAccountID | AgentID,
     agent: AgentID,
+    hybridSealer?: HybridSealerID,
   ): KeyID {
     const writeKeyForNewMember = this.crypto.newRandomKeySecret();
 
@@ -753,6 +824,8 @@ export class RawGroup<
       agent,
       writeKeyForNewMember.id,
       writeKeyForNewMember.secret,
+      "existingKey",
+      hybridSealer,
     );
 
     // Reveal the new writeOnly key to Account members
@@ -782,6 +855,7 @@ export class RawGroup<
           otherMemberAgent,
           writeKeyForNewMember.id,
           writeKeyForNewMember.secret,
+          "existingKey",
         );
       }
     }
@@ -799,12 +873,76 @@ export class RawGroup<
     return writeKeyForNewMember.id;
   }
 
+  /**
+   * The hybrid public key a member published, or undefined for an account
+   * that hasn't published one. An account's own agent uses the account's key.
+   * An invite's agent uses the key published with the invite.
+   */
+  hybridSealerOf(
+    memberKey: RawAccountID | AgentID,
+  ): HybridSealerID | undefined {
+    if (isAgentID(memberKey)) {
+      if (this.isAccountAgent(memberKey)) {
+        return this.get("hybridSealer");
+      }
+      const node = this.core.node;
+      return memberKey === this.crypto.getAgentID(node.agentSecret)
+        ? this.crypto.getHybridSealerID(node.agentSecret)
+        : this.get(`hybridSealerFor_${memberKey}`);
+    }
+
+    const account = this.core.node.getCoValue(memberKey);
+    if (!account.isAvailable()) {
+      return undefined;
+    }
+    return expectGroup(account.getCurrentContent()).get("hybridSealer");
+  }
+
+  private isAccount() {
+    const meta = this.core.verified.header.meta as { type?: string } | null;
+    return meta?.type === "account";
+  }
+
+  private isAccountAgent(agent: AgentID) {
+    const { ruleset } = this.core.verified.header;
+    return (
+      ruleset.type === "group" &&
+      ruleset.initialAdmin === agent &&
+      this.isAccount()
+    );
+  }
+
+  /**
+   * In hybrid mode a key goes under the hybrid lock to a member who published
+   * a hybrid key, and under today's lock to one who hasn't. Except a new read
+   * key: a member without a hybrid key gets no copy, so changing the key
+   * leaves it under no classic lock.
+   */
   private storeKeyRevelationForMember(
     memberKey: RawAccountID | AgentID,
     agent: AgentID,
     keyID: KeyID,
     secret: KeySecret,
+    kind: "newReadKey" | "existingKey",
+    hybridSealer?: HybridSealerID,
   ) {
+    if (this.crypto.sealingMode === "hybrid") {
+      if (
+        this.storeHybridKeyRevelationForMember(
+          memberKey,
+          agent,
+          keyID,
+          secret,
+          hybridSealer,
+        )
+      ) {
+        return;
+      }
+      if (kind === "newReadKey") {
+        return;
+      }
+    }
+
     this.set(
       `${keyID}_for_${memberKey}`,
       this.crypto.seal({
@@ -816,6 +954,47 @@ export class RawGroup<
           tx: this.core.nextTransactionID(),
         },
       }),
+      "trusting",
+    );
+  }
+
+  private storeHybridKeyRevelationForMember(
+    memberKey: RawAccountID | AgentID,
+    agent: AgentID,
+    keyID: KeyID,
+    secret: KeySecret,
+    hybridSealer = this.hybridSealerOf(memberKey),
+  ): boolean {
+    if (!hybridSealer) {
+      return false;
+    }
+
+    let sealed: HybridSealed<KeySecret>;
+    try {
+      sealed = this.crypto.sealHybrid({
+        message: secret,
+        from: this.core.node.getCurrentAgent().currentSealerSecret(),
+        to: this.crypto.getAgentSealerID(agent),
+        toHybrid: hybridSealer,
+        nOnceMaterial: {
+          in: this.id,
+          tx: this.core.nextTransactionID(),
+        },
+      });
+    } catch (e) {
+      logger.warn("Can't seal to a member's hybrid key", { err: e });
+      return false;
+    }
+
+    this.set(`${keyID}_hybridFor_${memberKey}`, sealed, "trusting");
+    return true;
+  }
+
+  /** @internal */
+  setGroupHybridSealer(readKeyID: KeyID, readKeySecret: KeySecret) {
+    this.set(
+      "groupHybridSealer",
+      `${readKeyID}@${this.crypto.groupHybridSealerFromReadKey(readKeySecret).publicKey}`,
       "trusting",
     );
   }
@@ -945,6 +1124,33 @@ export class RawGroup<
         : currentAgentOrAccountID // current account ID
       : currentAgentOrAccountID; // current agent ID
 
+    const hybridKeyEdit = this.lastEditAt(
+      `${keyID}_hybridFor_${lookupAccountOrAgentID}`,
+    );
+
+    if (hybridKeyEdit?.value) {
+      const revealerAgent = core.node.resolveAccountAgent(
+        hybridKeyEdit.by,
+        "Expected to know revealer",
+      ).value;
+
+      if (revealerAgent) {
+        const secret = this.crypto.unsealHybrid(
+          hybridKeyEdit.value,
+          core.node.agentSecret, // being careful here to avoid recursion
+          this.crypto.getAgentSealerID(revealerAgent),
+          {
+            in: this.id,
+            tx: hybridKeyEdit.tx,
+          },
+        );
+
+        if (secret) {
+          return secret;
+        }
+      }
+    }
+
     const lastReadyKeyEdit = this.lastEditAt(
       `${keyID}_for_${lookupAccountOrAgentID}`,
     );
@@ -1044,7 +1250,9 @@ export class RawGroup<
 
       // Try to find revelation via parent group sealer (anonymous box)
       const parentContent = expectGroup(parentGroup.getCurrentContent());
-      const secret = this.tryDecryptWithGroupSealer(keyID, parentContent);
+      const secret =
+        this.tryDecryptWithGroupHybridSealer(keyID, parentContent) ??
+        this.tryDecryptWithGroupSealer(keyID, parentContent);
       if (secret) {
         return secret;
       }
@@ -1095,6 +1303,51 @@ export class RawGroup<
       const secret = this.crypto.unsealForGroup(
         sealedKeyEdit.value as SealedForGroup<KeySecret>,
         sealerSecret,
+        {
+          in: this.id,
+          tx: sealedKeyEdit.tx,
+        },
+      );
+
+      if (secret) {
+        return secret;
+      }
+    }
+
+    return undefined;
+  }
+
+  /** Like tryDecryptWithGroupSealer, for keys sealed to the parent's hybrid sealer. */
+  private tryDecryptWithGroupHybridSealer(
+    keyID: KeyID,
+    parentGroup: RawGroup,
+  ): KeySecret | undefined {
+    const sealerEntries = parentGroup.ops["groupHybridSealer"];
+    if (!sealerEntries) return undefined;
+
+    for (let i = sealerEntries.length - 1; i >= 0; i--) {
+      const sealerEntry = sealerEntries[i]!;
+      if (sealerEntry.change.op !== "set") continue;
+      const groupHybridSealerValue = sealerEntry.change.value as
+        | string
+        | undefined;
+      if (!groupHybridSealerValue) continue;
+
+      const hybridSealer = extractHybridSealerID(groupHybridSealerValue);
+      const sealedKeyEdit = this.lastEditAt(
+        `${keyID}_hybridSealedFor_${this.crypto.hybridSealerShortID(hybridSealer)}`,
+      );
+      if (!sealedKeyEdit?.value) continue;
+
+      const readKeyID = extractReadKeyID(groupHybridSealerValue);
+      if (!readKeyID) continue;
+
+      const readKeySecret = parentGroup.getReadKey(readKeyID);
+      if (!readKeySecret) continue;
+
+      const secret = this.crypto.unsealHybridForGroup(
+        sealedKeyEdit.value,
+        this.crypto.groupHybridSealerFromReadKey(readKeySecret).seed,
         {
           in: this.id,
           tx: sealedKeyEdit.tx,
@@ -1185,6 +1438,7 @@ export class RawGroup<
         agent,
         newReadKey.id,
         newReadKey.secret,
+        "newReadKey",
       );
     }
 
@@ -1209,6 +1463,7 @@ export class RawGroup<
         agent,
         writeOnlyKey.id,
         writeOnlyKey.secret,
+        "existingKey",
       );
       this.set(`writeKeyFor_${writeOnlyMemberID}`, writeOnlyKey.id, "trusting");
 
@@ -1227,6 +1482,7 @@ export class RawGroup<
           agent,
           writeOnlyKey.id,
           writeOnlyKey.secret,
+          "existingKey",
         );
       }
 
@@ -1263,12 +1519,28 @@ export class RawGroup<
       "trusting",
     );
 
+    // A stale hybrid sealer would let anyone holding the old key read what
+    // non-members seal to the group.
+    if (this.crypto.sealingMode === "hybrid" || this.get("groupHybridSealer")) {
+      this.setGroupHybridSealer(newReadKey.id, newReadKey.secret);
+    }
+
     /**
      * The new read key needs to be revealed to the parent groups
      *
      * This way the members from the parent groups can still have access to this group
      */
     for (const parent of parentGroups) {
+      const parentHybridSealer = this.hybridSealerToReach(parent);
+      if (parentHybridSealer) {
+        this.storeKeyRevelationForGroupHybridSealer(
+          parentHybridSealer,
+          newReadKey.id,
+          newReadKey.secret,
+        );
+        continue;
+      }
+
       const { id: parentReadKeyID, secret: parentReadKeySecret } =
         parent.getCurrentReadKey();
 
@@ -1381,12 +1653,55 @@ export class RawGroup<
     );
   }
 
+  /**
+   * In hybrid mode, the parent's hybrid sealer when this account doesn't hold
+   * the parent's read key: it isn't a member, it is writeOnly there, or it
+   * hasn't been given the parent's new key yet.
+   */
+  private hybridSealerToReach(parent: RawGroup): HybridSealerID | undefined {
+    if (this.crypto.sealingMode !== "hybrid") {
+      return undefined;
+    }
+
+    const parentReadKeyID = parent.get("readKey");
+    if (
+      isAccountRole(parent.myRole()) &&
+      parentReadKeyID &&
+      parent.getReadKey(parentReadKeyID)
+    ) {
+      return undefined;
+    }
+
+    return currentGroupHybridSealer(parent);
+  }
+
   private revealReadKeyToParentGroup(
     parent: RawGroup,
     readKeyId: KeyID,
     readKeySecret: KeySecret,
     { revealAllWriteOnlyKeys }: { revealAllWriteOnlyKeys: boolean },
   ) {
+    const parentHybridSealer = this.hybridSealerToReach(parent);
+    if (parentHybridSealer) {
+      const keyIDs = revealAllWriteOnlyKeys
+        ? [readKeyId, ...this.getWriteOnlyKeys()]
+        : [readKeyId];
+      for (const keyID of keyIDs) {
+        const secret =
+          keyID === readKeyId ? readKeySecret : this.core.getReadKey(keyID);
+        if (!secret) {
+          logger.error("Can't find key " + keyID);
+          continue;
+        }
+        this.storeKeyRevelationForGroupHybridSealer(
+          parentHybridSealer,
+          keyID,
+          secret,
+        );
+      }
+      return;
+    }
+
     const parentGroupSealerValue = parent.get("groupSealer");
 
     // If we're not a member of the parent group, we need to use an alternative mechanism
@@ -1486,6 +1801,222 @@ export class RawGroup<
     );
   }
 
+  private storeKeyRevelationForGroupHybridSealer(
+    groupHybridSealer: HybridSealerID,
+    childKeyID: KeyID,
+    childKeySecret: KeySecret,
+  ) {
+    this.set(
+      `${childKeyID}_hybridSealedFor_${this.crypto.hybridSealerShortID(groupHybridSealer)}`,
+      this.crypto.sealHybridForGroup({
+        message: childKeySecret,
+        to: groupHybridSealer,
+        nOnceMaterial: {
+          in: this.id,
+          tx: this.core.nextTransactionID(),
+        },
+      }),
+      "trusting",
+    );
+  }
+
+  /**
+   * True when the current read key is held under no X25519-only lock: no
+   * member's copy is sealed the classic way, nothing is sealed to a parent's
+   * classic sealer, and each parent has moved too and holds it under its own
+   * current key. A group everyone can read has nothing to hide.
+   *
+   * It reads only record names, so it works without access to the keys.
+   */
+  isHybridSealed(): boolean {
+    if (canRead(this, EVERYONE)) {
+      return true;
+    }
+
+    const parents = this.getParentGroups();
+    return (
+      parents.every((parent) => parent.isHybridSealed()) &&
+      !this.needsNewKeyForHybridSealing() &&
+      parents.every((parent) => this.isReadKeyHeldBy(parent))
+    );
+  }
+
+  private isReadKeyHeldBy(parent: RawGroup): boolean {
+    const readKeyID = this.get("readKey");
+    if (!readKeyID) {
+      return false;
+    }
+
+    const parentReadKeyID = parent.get("readKey");
+    if (parentReadKeyID && this.get(`${readKeyID}_for_${parentReadKeyID}`)) {
+      return true;
+    }
+
+    const parentHybridSealer = currentGroupHybridSealer(parent);
+    return (
+      parentHybridSealer !== undefined &&
+      this.get(
+        `${readKeyID}_hybridSealedFor_${this.crypto.hybridSealerShortID(parentHybridSealer)}`,
+      ) !== undefined
+    );
+  }
+
+  /**
+   * True when the current read key is held under a classic lock or a parent's
+   * old key, or isn't the one the group's hybrid sealer is for. Nothing is
+   * sealed to an account as a group, so it needs no such sealer.
+   */
+  private needsNewKeyForHybridSealing(): boolean {
+    const readKeyID = this.get("readKey");
+    if (
+      !readKeyID ||
+      (!this.isAccount() && hybridSealerReadKeyID(this) !== readKeyID)
+    ) {
+      return true;
+    }
+
+    const safeParentKeys = new Set<string>();
+    for (const parent of this.getParentGroups()) {
+      const parentReadKeyID = parent.get("readKey");
+      if (parentReadKeyID) {
+        safeParentKeys.add(parentReadKeyID);
+      }
+      const parentHybridSealer = currentGroupHybridSealer(parent);
+      if (parentHybridSealer) {
+        safeParentKeys.add(this.crypto.hybridSealerShortID(parentHybridSealer));
+      }
+    }
+
+    const prefix = `${readKeyID}_`;
+    for (const key of this.keys()) {
+      if (!key.startsWith(prefix)) {
+        continue;
+      }
+      if (key.includes("_sealedFor_")) {
+        return true;
+      }
+      if (isKeyForAccountField(key) && !key.endsWith(`_for_${EVERYONE}`)) {
+        return true;
+      }
+      if (isKeyForKeyField(key)) {
+        if (!safeParentKeys.has(key.slice(`${readKeyID}_for_`.length))) {
+          return true;
+        }
+      }
+      const hybridSealedFor = `${readKeyID}_hybridSealedFor_`;
+      if (key.startsWith(hybridSealedFor)) {
+        if (!safeParentKeys.has(key.slice(hybridSealedFor.length))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * In hybrid mode, an admin or manager moves the group onto hybrid sealing
+   * once every parent has moved: it changes the read key when the current
+   * one is held under a classic lock, then gives the current key and the
+   * write-only keys to each parent without the current key, and to each
+   * member with a hybrid key and no copy. Members without a hybrid key don't
+   * hold the move back. They get their copy from a later call, after they
+   * publish one.
+   *
+   * Returns whether the group has moved. In classic mode it does nothing.
+   */
+  ensureHybridSealing(): boolean {
+    if (this.crypto.sealingMode !== "hybrid") {
+      return false;
+    }
+    if (canRead(this, EVERYONE)) {
+      return true;
+    }
+
+    const myRole = this.myRole();
+    if (myRole !== "admin" && myRole !== "manager") {
+      return this.isHybridSealed();
+    }
+    if (!this.getParentGroups().every((parent) => parent.isHybridSealed())) {
+      return false;
+    }
+
+    try {
+      if (this.needsNewKeyForHybridSealing()) {
+        this.rotateReadKey();
+      }
+    } catch (e) {
+      if (e instanceof NoReadKeyAccessError) {
+        return false;
+      }
+      throw e;
+    }
+
+    this.giveKeysToParentsWithoutThem();
+    this.giveKeysToMembersWithoutThem();
+
+    return this.isHybridSealed();
+  }
+
+  private giveKeysToParentsWithoutThem() {
+    const { id: readKeyID, secret: readKeySecret } = this.getCurrentReadKey();
+    if (!readKeySecret) {
+      return;
+    }
+
+    for (const parent of this.getParentGroups()) {
+      if (this.isReadKeyHeldBy(parent)) {
+        continue;
+      }
+      const canReachParent =
+        this.hybridSealerToReach(parent) || parent.getCurrentReadKey().secret;
+      if (!canReachParent) {
+        continue;
+      }
+      this.revealReadKeyToParentGroup(parent, readKeyID, readKeySecret, {
+        revealAllWriteOnlyKeys: true,
+      });
+    }
+  }
+
+  private giveKeysToMembersWithoutThem() {
+    const { id: readKeyID, secret: readKeySecret } = this.getCurrentReadKey();
+    if (!readKeySecret) {
+      return;
+    }
+
+    const writeOnlyKeys = this.getWriteOnlyKeys().flatMap((keyID) => {
+      const secret = this.core.getReadKey(keyID);
+      return secret ? [{ id: keyID, secret }] : [];
+    });
+
+    for (const memberKey of this.getMemberKeys()) {
+      if (!canRead(this, memberKey) || !this.hybridSealerOf(memberKey)) {
+        continue;
+      }
+      const agent = this.core.node.resolveAccountAgent(memberKey).value;
+      if (!agent) {
+        continue;
+      }
+
+      const keys = [{ id: readKeyID, secret: readKeySecret }, ...writeOnlyKeys];
+      for (const key of keys) {
+        if (
+          this.get(`${key.id}_hybridFor_${memberKey}`) ||
+          (key.id !== readKeyID && this.get(`${key.id}_for_${memberKey}`))
+        ) {
+          continue;
+        }
+        this.storeHybridKeyRevelationForMember(
+          memberKey,
+          agent,
+          key.id,
+          key.secret,
+        );
+      }
+    }
+  }
+
   revokeExtend(parent: RawGroup) {
     if (this.myRole() !== "admin") {
       throw new Error(
@@ -1553,6 +2084,14 @@ export class RawGroup<
 
     const inviteSecret = this.crypto.agentSecretFromSecretSeed(secretSeed);
     const inviteID = this.crypto.getAgentID(inviteSecret);
+
+    if (this.crypto.sealingMode === "hybrid") {
+      this.set(
+        `hybridSealerFor_${inviteID}`,
+        this.crypto.getHybridSealerID(inviteSecret),
+        "trusting",
+      );
+    }
 
     this.addMemberInternal(inviteID, `${role}Invite` as Role);
 
@@ -1798,6 +2337,15 @@ export function secretSeedFromInviteSecret(inviteSecret: InviteSecret) {
   }
 
   return base58.decode(inviteSecret.slice("inviteSecret_z".length));
+}
+
+/** The group's hybrid sealer, when it is for the group's current read key. */
+function currentGroupHybridSealer(group: RawGroup): HybridSealerID | undefined {
+  const value = group.get("groupHybridSealer");
+  if (!value || extractReadKeyID(value) !== group.get("readKey")) {
+    return undefined;
+  }
+  return extractHybridSealerID(value);
 }
 
 const canRead = (
