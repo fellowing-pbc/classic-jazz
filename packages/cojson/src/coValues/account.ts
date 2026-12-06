@@ -3,6 +3,7 @@ import { CoValueHeader } from "../coValueCore/verifiedState.js";
 import {
   AgentSecret,
   CryptoProvider,
+  HybridSealerID,
   SealerID,
   SealerSecret,
   SignerID,
@@ -61,6 +62,10 @@ export class RawAccount<
     return initialAdmin;
   }
 
+  publishedHybridSealer(): HybridSealerID | undefined {
+    return this.get("hybridSealer");
+  }
+
   override createInvite(_: AccountRole): InviteSecret {
     throw new Error("Cannot create invite from an account");
   }
@@ -104,6 +109,7 @@ export interface ControlledAccountOrAgent {
   agentSecret: AgentSecret;
 
   currentAgentID: () => AgentID;
+  publishedHybridSealer: () => HybridSealerID | undefined;
   currentSignerID: () => SignerID;
   currentSignerSecret: () => SignerSecret;
   currentSealerID: () => SealerID;
@@ -129,6 +135,10 @@ export class ControlledAccount implements ControlledAccountOrAgent {
   currentAgentID(): AgentID {
     const agentID = this.crypto.getAgentID(this.agentSecret);
     return agentID;
+  }
+
+  publishedHybridSealer() {
+    return this.account.publishedHybridSealer();
   }
 
   currentSignerID() {
@@ -164,6 +174,10 @@ export class ControlledAgent implements ControlledAccountOrAgent {
 
   currentAgentID() {
     return this.crypto.getAgentID(this.agentSecret);
+  }
+
+  publishedHybridSealer() {
+    return undefined;
   }
 
   currentSignerID() {

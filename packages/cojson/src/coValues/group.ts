@@ -733,6 +733,10 @@ export class RawGroup<
       throw new Error("Agent should not be everyone");
     }
 
+    // Read from the account itself, since this node may not have loaded it.
+    const hybridSealer =
+      typeof account === "string" ? undefined : account.publishedHybridSealer();
+
     /**
      * WriteOnly members can only see their own changes.
      *
@@ -761,7 +765,7 @@ export class RawGroup<
         );
       }
 
-      this.internalCreateWriteOnlyKeyForMember(memberKey, agent);
+      this.internalCreateWriteOnlyKeyForMember(memberKey, agent, hybridSealer);
     } else {
       const currentReadKey = this.getCurrentReadKey();
 
@@ -783,6 +787,7 @@ export class RawGroup<
         currentReadKey.id,
         currentReadKey.secret,
         "existingKey",
+        hybridSealer,
       );
 
       for (const keyID of this.getWriteOnlyKeys()) {
@@ -799,6 +804,7 @@ export class RawGroup<
           keyID,
           secret,
           "existingKey",
+          hybridSealer,
         );
       }
     }
@@ -807,6 +813,7 @@ export class RawGroup<
   private internalCreateWriteOnlyKeyForMember(
     memberKey: RawAccountID | AgentID,
     agent: AgentID,
+    hybridSealer?: HybridSealerID,
   ): KeyID {
     const writeKeyForNewMember = this.crypto.newRandomKeySecret();
 
@@ -818,6 +825,7 @@ export class RawGroup<
       writeKeyForNewMember.id,
       writeKeyForNewMember.secret,
       "existingKey",
+      hybridSealer,
     );
 
     // Reveal the new writeOnly key to Account members
@@ -911,10 +919,17 @@ export class RawGroup<
     keyID: KeyID,
     secret: KeySecret,
     kind: "newReadKey" | "existingKey",
+    hybridSealer?: HybridSealerID,
   ) {
     if (this.crypto.sealingMode === "hybrid") {
       if (
-        this.storeHybridKeyRevelationForMember(memberKey, agent, keyID, secret)
+        this.storeHybridKeyRevelationForMember(
+          memberKey,
+          agent,
+          keyID,
+          secret,
+          hybridSealer,
+        )
       ) {
         return;
       }
@@ -943,8 +958,8 @@ export class RawGroup<
     agent: AgentID,
     keyID: KeyID,
     secret: KeySecret,
+    hybridSealer = this.hybridSealerOf(memberKey),
   ): boolean {
-    const hybridSealer = this.hybridSealerOf(memberKey);
     if (!hybridSealer) {
       return false;
     }

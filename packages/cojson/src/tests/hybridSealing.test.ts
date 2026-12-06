@@ -248,6 +248,30 @@ describe("hybrid mode", () => {
     );
   });
 
+  test.each(["writer", "writeOnly"] as const)(
+    "seals to the hybrid key of a %s whose account the admin's node hasn't loaded",
+    async (role) => {
+      const admin = await newAccount("hybrid", "Admin");
+      const member = await newAccount("hybrid", "Member");
+      const group = admin.node.createGroup();
+      expect(admin.node.getCoValue(member.accountID).isAvailable()).toBe(false);
+
+      group.addMember(member.node.expectCurrentAccount("member"), role);
+
+      const keyID =
+        role === "writer"
+          ? group.get("readKey")!
+          : group.get(`writeKeyFor_${member.accountID}`)!;
+      expect(names(group)).toContain(`${keyID}_hybridFor_${member.accountID}`);
+      expect(names(group)).not.toContain(`${keyID}_for_${member.accountID}`);
+      expect(group.isHybridSealed()).toBe(true);
+
+      await admin.node.syncManager.waitForAllCoValuesSync();
+      const groupForMember = await loadCoValueOrFail(member.node, group.id);
+      expect(groupForMember.getCurrentReadKey().secret).toBeDefined();
+    },
+  );
+
   test("seals a non-member's key to the group's hybrid key, as for a join request", async () => {
     const admin = await newAccount("hybrid", "Admin");
     const asker = await newAccount("hybrid", "Asker");

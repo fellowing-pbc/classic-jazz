@@ -832,14 +832,6 @@ export class LocalNode {
       inviteAgentSecret,
     );
 
-    // The invite's node needs the account to seal to its hybrid key.
-    if (account instanceof ControlledAccount) {
-      await groupCoreAsDifferentAgent.node.loadVerifiedStateFrom(
-        this,
-        account.id,
-      );
-    }
-
     const groupAsInvite = expectGroup(
       groupCoreAsDifferentAgent.getCurrentContent(),
     );
