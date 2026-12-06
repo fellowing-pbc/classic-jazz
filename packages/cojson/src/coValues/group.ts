@@ -898,12 +898,17 @@ export class RawGroup<
     return expectGroup(account.getCurrentContent()).get("hybridSealer");
   }
 
+  private isAccount() {
+    const meta = this.core.verified.header.meta as { type?: string } | null;
+    return meta?.type === "account";
+  }
+
   private isAccountAgent(agent: AgentID) {
-    const header = this.core.verified.header;
+    const { ruleset } = this.core.verified.header;
     return (
-      header.ruleset.type === "group" &&
-      header.ruleset.initialAdmin === agent &&
-      (header.meta as { type?: string } | null)?.type === "account"
+      ruleset.type === "group" &&
+      ruleset.initialAdmin === agent &&
+      this.isAccount()
     );
   }
 
@@ -1526,6 +1531,16 @@ export class RawGroup<
      * This way the members from the parent groups can still have access to this group
      */
     for (const parent of parentGroups) {
+      const parentHybridSealer = this.hybridSealerToReach(parent);
+      if (parentHybridSealer) {
+        this.storeKeyRevelationForGroupHybridSealer(
+          parentHybridSealer,
+          newReadKey.id,
+          newReadKey.secret,
+        );
+        continue;
+      }
+
       const { id: parentReadKeyID, secret: parentReadKeySecret } =
         parent.getCurrentReadKey();
 
@@ -1638,37 +1653,59 @@ export class RawGroup<
     );
   }
 
+  /**
+   * In hybrid mode, the parent's hybrid sealer when this account doesn't hold
+   * the parent's read key: it isn't a member, it is writeOnly there, or it
+   * hasn't been given the parent's new key yet.
+   */
+  private hybridSealerToReach(parent: RawGroup): HybridSealerID | undefined {
+    if (this.crypto.sealingMode !== "hybrid") {
+      return undefined;
+    }
+
+    const parentReadKeyID = parent.get("readKey");
+    if (
+      isAccountRole(parent.myRole()) &&
+      parentReadKeyID &&
+      parent.getReadKey(parentReadKeyID)
+    ) {
+      return undefined;
+    }
+
+    return currentGroupHybridSealer(parent);
+  }
+
   private revealReadKeyToParentGroup(
     parent: RawGroup,
     readKeyId: KeyID,
     readKeySecret: KeySecret,
     { revealAllWriteOnlyKeys }: { revealAllWriteOnlyKeys: boolean },
   ) {
+    const parentHybridSealer = this.hybridSealerToReach(parent);
+    if (parentHybridSealer) {
+      const keyIDs = revealAllWriteOnlyKeys
+        ? [readKeyId, ...this.getWriteOnlyKeys()]
+        : [readKeyId];
+      for (const keyID of keyIDs) {
+        const secret =
+          keyID === readKeyId ? readKeySecret : this.core.getReadKey(keyID);
+        if (!secret) {
+          logger.error("Can't find key " + keyID);
+          continue;
+        }
+        this.storeKeyRevelationForGroupHybridSealer(
+          parentHybridSealer,
+          keyID,
+          secret,
+        );
+      }
+      return;
+    }
+
     const parentGroupSealerValue = parent.get("groupSealer");
 
     // If we're not a member of the parent group, we need to use an alternative mechanism
     if (!isAccountRole(parent.myRole())) {
-      const parentHybridSealer = currentGroupHybridSealer(parent);
-      if (this.crypto.sealingMode === "hybrid" && parentHybridSealer) {
-        const keyIDs = revealAllWriteOnlyKeys
-          ? [readKeyId, ...this.getWriteOnlyKeys()]
-          : [readKeyId];
-        for (const keyID of keyIDs) {
-          const secret =
-            keyID === readKeyId ? readKeySecret : this.core.getReadKey(keyID);
-          if (!secret) {
-            logger.error("Can't find key " + keyID);
-            continue;
-          }
-          this.storeKeyRevelationForGroupHybridSealer(
-            parentHybridSealer,
-            keyID,
-            secret,
-          );
-        }
-        return;
-      }
-
       if (parentGroupSealerValue) {
         // Extract the pure SealerID from the composite value (or legacy format)
         const parentSealerID = extractSealerID(
@@ -1785,9 +1822,9 @@ export class RawGroup<
 
   /**
    * True when the current read key is held under no X25519-only lock: no
-   * member's copy is sealed the classic way, nothing is sealed to the group's
-   * classic sealer, and each parent that holds it has moved too and holds it
-   * under its own current key. A group everyone can read has nothing to hide.
+   * member's copy is sealed the classic way, nothing is sealed to a parent's
+   * classic sealer, and each parent has moved too and holds it under its own
+   * current key. A group everyone can read has nothing to hide.
    *
    * It reads only record names, so it works without access to the keys.
    */
@@ -1796,17 +1833,50 @@ export class RawGroup<
       return true;
     }
 
+    const parents = this.getParentGroups();
+    return (
+      parents.every((parent) => parent.isHybridSealed()) &&
+      !this.needsNewKeyForHybridSealing() &&
+      parents.every((parent) => this.isReadKeyHeldBy(parent))
+    );
+  }
+
+  private isReadKeyHeldBy(parent: RawGroup): boolean {
     const readKeyID = this.get("readKey");
-    if (!readKeyID || hybridSealerReadKeyID(this) !== readKeyID) {
+    if (!readKeyID) {
       return false;
     }
 
-    const parents = this.getParentGroups();
+    const parentReadKeyID = parent.get("readKey");
+    if (parentReadKeyID && this.get(`${readKeyID}_for_${parentReadKeyID}`)) {
+      return true;
+    }
+
+    const parentHybridSealer = currentGroupHybridSealer(parent);
+    return (
+      parentHybridSealer !== undefined &&
+      this.get(
+        `${readKeyID}_hybridSealedFor_${this.crypto.hybridSealerShortID(parentHybridSealer)}`,
+      ) !== undefined
+    );
+  }
+
+  /**
+   * True when the current read key is held under a classic lock or a parent's
+   * old key, or isn't the one the group's hybrid sealer is for. Nothing is
+   * sealed to an account as a group, so it needs no such sealer.
+   */
+  private needsNewKeyForHybridSealing(): boolean {
+    const readKeyID = this.get("readKey");
+    if (
+      !readKeyID ||
+      (!this.isAccount() && hybridSealerReadKeyID(this) !== readKeyID)
+    ) {
+      return true;
+    }
+
     const safeParentKeys = new Set<string>();
-    for (const parent of parents) {
-      if (!parent.isHybridSealed()) {
-        return false;
-      }
+    for (const parent of this.getParentGroups()) {
       const parentReadKeyID = parent.get("readKey");
       if (parentReadKeyID) {
         safeParentKeys.add(parentReadKeyID);
@@ -1823,34 +1893,35 @@ export class RawGroup<
         continue;
       }
       if (key.includes("_sealedFor_")) {
-        return false;
+        return true;
       }
       if (isKeyForAccountField(key) && !key.endsWith(`_for_${EVERYONE}`)) {
-        return false;
+        return true;
       }
       if (isKeyForKeyField(key)) {
         if (!safeParentKeys.has(key.slice(`${readKeyID}_for_`.length))) {
-          return false;
+          return true;
         }
       }
       const hybridSealedFor = `${readKeyID}_hybridSealedFor_`;
       if (key.startsWith(hybridSealedFor)) {
         if (!safeParentKeys.has(key.slice(hybridSealedFor.length))) {
-          return false;
+          return true;
         }
       }
     }
 
-    return true;
+    return false;
   }
 
   /**
    * In hybrid mode, an admin or manager moves the group onto hybrid sealing
    * once every parent has moved: it changes the read key when the current
    * one is held under a classic lock, then gives the current key and the
-   * write-only keys to each member with a hybrid key and no copy. Members
-   * without a hybrid key don't hold the move back. They get their copy from
-   * a later call, after they publish one.
+   * write-only keys to each parent without the current key, and to each
+   * member with a hybrid key and no copy. Members without a hybrid key don't
+   * hold the move back. They get their copy from a later call, after they
+   * publish one.
    *
    * Returns whether the group has moved. In classic mode it does nothing.
    */
@@ -1871,7 +1942,7 @@ export class RawGroup<
     }
 
     try {
-      if (!this.isHybridSealed()) {
+      if (this.needsNewKeyForHybridSealing()) {
         this.rotateReadKey();
       }
     } catch (e) {
@@ -1881,9 +1952,31 @@ export class RawGroup<
       throw e;
     }
 
+    this.giveKeysToParentsWithoutThem();
     this.giveKeysToMembersWithoutThem();
 
     return this.isHybridSealed();
+  }
+
+  private giveKeysToParentsWithoutThem() {
+    const { id: readKeyID, secret: readKeySecret } = this.getCurrentReadKey();
+    if (!readKeySecret) {
+      return;
+    }
+
+    for (const parent of this.getParentGroups()) {
+      if (this.isReadKeyHeldBy(parent)) {
+        continue;
+      }
+      const canReachParent =
+        this.hybridSealerToReach(parent) || parent.getCurrentReadKey().secret;
+      if (!canReachParent) {
+        continue;
+      }
+      this.revealReadKeyToParentGroup(parent, readKeyID, readKeySecret, {
+        revealAllWriteOnlyKeys: true,
+      });
+    }
   }
 
   private giveKeysToMembersWithoutThem() {

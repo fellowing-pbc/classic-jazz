@@ -163,6 +163,18 @@ describe("an account", () => {
     expect(await read(updated, ownData.id, "mine")).toBe("account data");
   });
 
+  test("created in hybrid mode keeps its key when it is opened again", async () => {
+    const alice = await newAccount("hybrid", "Alice");
+    const account = alice.node.expectCurrentAccount("alice");
+    const readKey = account.get("readKey")!;
+    expect(copiesOf(account, readKey)).toEqual([
+      `${readKey}_hybridFor_${account.currentAgentID()}`,
+    ]);
+
+    const reopened = await openAccount("hybrid", alice);
+    expect(reopened.expectCurrentAccount("alice").get("readKey")).toBe(readKey);
+  });
+
   test("changes its own key once in hybrid mode, and every device with its secret reads all of its data", async () => {
     const alice = await newAccount("classic", "Alice");
     const ownData = alice.node
@@ -481,6 +493,22 @@ async function groupMadeBeforeTheMove() {
   return { admin, adminUpdated, bob, carol, group: groupForAdmin, map };
 }
 
+// As when someone asks to join: their own group is shared with the group.
+async function groupSharedWith(owner: TestAccount, parent: RawGroup) {
+  const own = owner.node.createGroup();
+  own.extend(await loadCoValueOrFail(owner.node, parent.id), "reader");
+  const map = own.createMap<RawCoMap>();
+  map.set("before", "before the move", "private");
+  await owner.node.syncManager.waitForAllCoValuesSync();
+  return { own, map };
+}
+
+async function writeAfter(node: LocalNode, mapID: RawCoMap["id"]) {
+  const map = await loadCoValueOrFail<RawCoMap>(node, mapID);
+  map.set("after", "after the move", "private");
+  await node.syncManager.waitForAllCoValuesSync();
+}
+
 describe("moving a group", () => {
   test("an admin's call changes the key once, and a member without a hybrid key doesn't hold it back", async () => {
     const { adminUpdated, admin, bob, carol, group, map } =
@@ -587,6 +615,76 @@ describe("moving a group", () => {
         "written after the move",
       ),
     );
+  });
+
+  test.each([
+    { owner: "isn't in its parent", build: "classic" },
+    { owner: "is in its parent without the new key", build: "beforeHybrid" },
+  ] as const)(
+    "whose owner $owner gives the parent its new key",
+    async ({ build }) => {
+      const admin = await newAccount("classic", "Admin");
+      const owner = await newAccount(build, "Owner");
+      const parent = admin.node.createGroup();
+      if (build === "beforeHybrid") {
+        parent.addMember(
+          await loadCoValueOrFail(admin.node, owner.accountID),
+          "reader",
+        );
+      }
+      await admin.node.syncManager.waitForAllCoValuesSync();
+      const { own, map } = await groupSharedWith(owner, parent);
+
+      const adminUpdated = await openAccount("hybrid", admin);
+      const parentForAdmin = await loadCoValueOrFail(adminUpdated, parent.id);
+      expect(parentForAdmin.ensureHybridSealing()).toBe(true);
+      await adminUpdated.syncManager.waitForAllCoValuesSync();
+
+      const ownerUpdated = await openAccount("hybrid", owner);
+      const parentForOwner = await loadCoValueOrFail(ownerUpdated, parent.id);
+      expect(parentForOwner.getCurrentReadKey().secret).toBeUndefined();
+      const ownAgain = await loadCoValueOrFail(ownerUpdated, own.id);
+      expect(ownAgain.ensureHybridSealing()).toBe(true);
+      const readKey = ownAgain.get("readKey");
+      expect(readKey).not.toBe(own.get("readKey"));
+      expect(ownAgain.ensureHybridSealing()).toBe(true);
+      expect(ownAgain.get("readKey")).toBe(readKey);
+
+      await writeAfter(ownerUpdated, map.id);
+      const reader = await openAccount("hybrid", admin);
+      expect(await read(reader, map.id, "before")).toBe("before the move");
+      expect(await read(reader, map.id, "after")).toBe("after the move");
+    },
+  );
+
+  test("gives its key to a parent that an earlier key change missed, without another key change", async () => {
+    const admin = await newAccount("classic", "Admin");
+    const owner = await newAccount("classic", "Owner");
+    const parent = admin.node.createGroup();
+    await admin.node.syncManager.waitForAllCoValuesSync();
+    const { own, map } = await groupSharedWith(owner, parent);
+
+    const ownerUpdated = await openAccount("hybrid", owner);
+    const ownAgain = await loadCoValueOrFail(ownerUpdated, own.id);
+    ownAgain.rotateReadKey();
+    const readKey = ownAgain.get("readKey");
+    await writeAfter(ownerUpdated, map.id);
+
+    const adminUpdated = await openAccount("hybrid", admin);
+    const parentForAdmin = await loadCoValueOrFail(adminUpdated, parent.id);
+    expect(parentForAdmin.ensureHybridSealing()).toBe(true);
+    await adminUpdated.syncManager.waitForAllCoValuesSync();
+    expect(await read(adminUpdated, map.id, "after")).toBeUndefined();
+
+    const parentForOwner = await loadCoValueOrFail(ownerUpdated, parent.id);
+    await waitFor(() => expect(parentForOwner.isHybridSealed()).toBe(true));
+    expect(ownAgain.isHybridSealed()).toBe(false);
+    expect(ownAgain.ensureHybridSealing()).toBe(true);
+    expect(ownAgain.get("readKey")).toBe(readKey);
+    await ownerUpdated.syncManager.waitForAllCoValuesSync();
+
+    const reader = await openAccount("hybrid", admin);
+    expect(await read(reader, map.id, "after")).toBe("after the move");
   });
 
   test("two admins moving it at once end on one key that every member reads", async () => {
