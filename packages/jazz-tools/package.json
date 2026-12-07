@@ -265,7 +265,7 @@
     "tsup": "8.5.0",
     "typescript": "catalog:default",
     "vitest": "catalog:default",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   },
   "peerDependencies": {
     "@bam.tech/react-native-image-resizer": "*",

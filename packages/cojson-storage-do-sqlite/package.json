@@ -14,11 +14,11 @@
     "cojson": "workspace:@fellowing/cojson@*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261120.1",
+    "@cloudflare/workers-types": "^5.20261202.1",
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "execa": "^10.2.1",
     "typescript": "catalog:default",
-    "wrangler": "^4.165.0"
+    "wrangler": "^4.171.0"
   },
   "peerDependencies": {
     "@cloudflare/workers-types": "^4.20250214.0 || ^5.0.0"
