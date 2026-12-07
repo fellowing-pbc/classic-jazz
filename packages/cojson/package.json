@@ -36,7 +36,7 @@
     "directory": "packages/cojson"
   },
   "devDependencies": {
-    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
     "libsql": "^0.5.13",
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.4.0",

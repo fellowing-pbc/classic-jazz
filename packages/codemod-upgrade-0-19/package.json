@@ -30,7 +30,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "tsdown": "^0.23.7",
+    "tsdown": "^0.23.8",
     "typescript": "catalog:default"
   },
   "private": true

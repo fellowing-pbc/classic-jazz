@@ -28,15 +28,15 @@
     "jazz-tools": "workspace:@fellowing/jazz-tools@*"
   },
   "devDependencies": {
-    "@babel/plugin-syntax-jsx": "^8.0.1",
+    "@babel/plugin-syntax-jsx": "^8.1.5",
     "@scure/bip39": "^2.4.0",
-    "@vitejs/plugin-vue": "^6.0.11",
-    "@vitejs/plugin-vue-jsx": "^5.1.6",
-    "rollup-plugin-node-externals": "^9.0.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue-jsx": "^5.1.7",
+    "rollup-plugin-node-externals": "^9.0.3",
     "typescript": "catalog:default",
     "vite": "catalog:default",
     "vite-plugin-dts": "^5.1.2",
-    "vue": "^3.5.46",
+    "vue": "^3.5.47",
     "vue-tsc": "^3.3.14"
   },
   "peerDependencies": {
