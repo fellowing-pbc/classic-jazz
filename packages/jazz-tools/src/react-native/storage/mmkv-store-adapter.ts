@@ -1,7 +1,7 @@
 import { KvStore } from "jazz-tools/react-native-core";
-import { MMKV } from "react-native-mmkv";
+import { createMMKV } from "react-native-mmkv";
 
-const storage = new MMKV({
+const storage = createMMKV({
   id: "jazz-react-native.default",
 });
 
@@ -15,7 +15,7 @@ export class MMKVStore implements KvStore {
   }
 
   async delete(key: string): Promise<void> {
-    return storage.delete(key);
+    storage.remove(key);
   }
 
   async clearAll(): Promise<void> {
