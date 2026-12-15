@@ -213,8 +213,8 @@
     "directory": "packages/jazz-tools"
   },
   "dependencies": {
-    "@scure/base": "2.4.0",
-    "@scure/bip39": "^2.4.0",
+    "@scure/base": "2.5.1",
+    "@scure/bip39": "^2.5.0",
     "@tiptap/core": "catalog:tiptap",
     "@tiptap/pm": "catalog:tiptap",
     "clsx": "^2.0.0",
@@ -246,7 +246,7 @@
     "build": "tsup && pnpm types && pnpm build:svelte && pnpm build:better-auth-svelte"
   },
   "devDependencies": {
-    "@scure/bip39": "^2.4.0",
+    "@scure/bip39": "^2.5.0",
     "@sveltejs/package": "^3.0.3",
     "@sveltejs/vite-plugin-svelte": "^6.1.0",
     "@testing-library/dom": "^10.4.0",
@@ -257,15 +257,15 @@
     "@types/react-dom": "19.1.0",
     "@types/use-sync-external-store": "^1.5.0",
     "libsql": "^0.5.13",
-    "msw": "^3.0.7",
+    "msw": "^3.0.10",
     "oauth2-mock-server": "^9.3.0",
     "playwright": "catalog:default",
     "queueueue": "^4.1.2",
-    "react-error-boundary": "^6.1.6",
+    "react-error-boundary": "^6.1.7",
     "tsup": "8.5.0",
     "typescript": "catalog:default",
     "vitest": "catalog:default",
-    "ws": "^8.23.0"
+    "ws": "^8.23.2"
   },
   "peerDependencies": {
     "@bam.tech/react-native-image-resizer": "*",
