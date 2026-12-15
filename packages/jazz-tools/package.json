@@ -262,7 +262,7 @@
     "playwright": "catalog:default",
     "queueueue": "^4.1.2",
     "react-error-boundary": "^6.1.7",
-    "tsup": "8.5.0",
+    "tsup": "9.0.0",
     "typescript": "catalog:default",
     "vitest": "catalog:default",
     "ws": "^8.23.2"
@@ -280,7 +280,7 @@
     "react-dom": "*",
     "react-native": "*",
     "react-native-fast-encoder": "^0.3.1",
-    "react-native-mmkv": "^3.3.0",
+    "react-native-mmkv": "^4.2.0",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-passkey": "^3.0.0",
     "sharp": "^0.35.5",
