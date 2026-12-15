@@ -1659,11 +1659,16 @@ export class SyncManager {
       );
 
       // A coValue with content can't become unavailable,
-      // so only a load still in flight needs watching
+      // so only a load still in flight needs watching.
+      // A load that lands from this peer leaves its known state unchanged,
+      // so the upload listener never fires for it.
       const unsubscribeFromLoad = coValue.isAvailable()
         ? undefined
         : coValue.subscribe((core) => {
-            if (core.loadingState === "unavailable") {
+            if (
+              core.loadingState === "unavailable" ||
+              (core.isAvailable() && this.syncState.isSynced(peerState, id))
+            ) {
               resolve(true);
               stopWaiting();
             }

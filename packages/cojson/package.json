@@ -36,16 +36,16 @@
     "directory": "packages/cojson"
   },
   "devDependencies": {
-    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
     "libsql": "^0.5.13",
-    "@noble/ciphers": "^2.4.0",
-    "@noble/curves": "^2.4.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.0",
     "typescript": "catalog:default"
   },
   "dependencies": {
-    "@noble/hashes": "^2.4.0",
+    "@noble/hashes": "^2.5.0",
     "@opentelemetry/api": "^1.9.0",
-    "@scure/base": "2.4.0",
+    "@scure/base": "2.5.1",
     "cojson-core-wasm": "workspace:@fellowing/cojson-core-wasm@*",
     "cojson-core-napi": "workspace:@fellowing/cojson-core-napi@*",
     "unicode-segmenter": "^0.17.3",
