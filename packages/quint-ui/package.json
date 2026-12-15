@@ -20,7 +20,7 @@
   "dependencies": {
     "@base-ui-components/react": "1.0.0-beta.1",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "tailwind-variants": "^4.0.2",
     "tw-animate-css": "^1.3.5"
   },
