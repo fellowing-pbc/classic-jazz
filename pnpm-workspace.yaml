@@ -18,8 +18,8 @@ catalogs:
     "@vitest/browser-playwright": 5.1.1
     "@vitest/coverage-v8": 5.1.1
     "@vitest/ui": 5.1.1
-    playwright: 1.65.2
-    "@playwright/test": 1.65.2
+    playwright: 1.66.0
+    "@playwright/test": 1.66.0
   react:
     "react": "19.1.0"
     "react-dom": "19.1.0"
