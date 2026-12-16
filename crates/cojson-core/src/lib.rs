@@ -26,9 +26,9 @@ pub mod hash {
 pub mod crypto {
     pub mod ed25519;
     pub mod encrypt;
-    pub mod hybrid_seal;
     pub mod seal;
     pub mod signature;
+    pub mod suite_seal;
     pub mod x25519;
     pub mod xsalsa20;
 

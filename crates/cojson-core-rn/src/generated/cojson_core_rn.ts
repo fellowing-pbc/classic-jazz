@@ -543,136 +543,6 @@ export function getSignerId(secret: string): string /*throws*/ {
   );
 }
 /**
- * Uniffi-exposed function for sealing a message to a member with X-Wing, from the sender's sealer key.
- * Returns suite (1 byte) || X-Wing ciphertext (1120 bytes) || XSalsa20-Poly1305 box.
- */
-export function hybridSeal(
-  message: ArrayBuffer,
-  senderSecret: string,
-  recipientId: string,
-  recipientHybridPublicKey: ArrayBuffer,
-  nonceMaterial: ArrayBuffer
-): ArrayBuffer /*throws*/ {
-  return FfiConverterArrayBuffer.lift(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
-        FfiConverterTypeCryptoErrorUniffi
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal(
-          FfiConverterArrayBuffer.lower(message),
-          FfiConverterString.lower(senderSecret),
-          FfiConverterString.lower(recipientId),
-          FfiConverterArrayBuffer.lower(recipientHybridPublicKey),
-          FfiConverterArrayBuffer.lower(nonceMaterial),
-          callStatus
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift
-    )
-  );
-}
-/**
- * Uniffi-exposed function for sealing a message to a group's X-Wing key, with no sender.
- */
-export function hybridSealForGroup(
-  message: ArrayBuffer,
-  recipientHybridPublicKey: ArrayBuffer,
-  nonceMaterial: ArrayBuffer
-): ArrayBuffer /*throws*/ {
-  return FfiConverterArrayBuffer.lift(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
-        FfiConverterTypeCryptoErrorUniffi
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_seal_for_group(
-          FfiConverterArrayBuffer.lower(message),
-          FfiConverterArrayBuffer.lower(recipientHybridPublicKey),
-          FfiConverterArrayBuffer.lower(nonceMaterial),
-          callStatus
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift
-    )
-  );
-}
-/**
- * Uniffi-exposed function for the 1216-byte X-Wing public key of a 32-byte secret seed.
- */
-export function hybridSealerPublicKey(
-  secretSeed: ArrayBuffer
-): ArrayBuffer /*throws*/ {
-  return FfiConverterArrayBuffer.lift(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
-        FfiConverterTypeCryptoErrorUniffi
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_sealer_public_key(
-          FfiConverterArrayBuffer.lower(secretSeed),
-          callStatus
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift
-    )
-  );
-}
-/**
- * Uniffi-exposed function for opening a seal made by `hybrid_seal`.
- */
-export function hybridUnseal(
-  sealedMessage: ArrayBuffer,
-  recipientSecret: string,
-  recipientHybridSeed: ArrayBuffer,
-  senderId: string,
-  nonceMaterial: ArrayBuffer
-): ArrayBuffer /*throws*/ {
-  return FfiConverterArrayBuffer.lift(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
-        FfiConverterTypeCryptoErrorUniffi
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal(
-          FfiConverterArrayBuffer.lower(sealedMessage),
-          FfiConverterString.lower(recipientSecret),
-          FfiConverterArrayBuffer.lower(recipientHybridSeed),
-          FfiConverterString.lower(senderId),
-          FfiConverterArrayBuffer.lower(nonceMaterial),
-          callStatus
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift
-    )
-  );
-}
-/**
- * Uniffi-exposed function for opening a seal made by `hybrid_seal_for_group`.
- */
-export function hybridUnsealForGroup(
-  sealedMessage: ArrayBuffer,
-  recipientHybridSeed: ArrayBuffer,
-  nonceMaterial: ArrayBuffer
-): ArrayBuffer /*throws*/ {
-  return FfiConverterArrayBuffer.lift(
-    uniffiCaller.rustCallWithError(
-      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
-        FfiConverterTypeCryptoErrorUniffi
-      ),
-      /*caller:*/ (callStatus) => {
-        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_hybrid_unseal_for_group(
-          FfiConverterArrayBuffer.lower(sealedMessage),
-          FfiConverterArrayBuffer.lower(recipientHybridSeed),
-          FfiConverterArrayBuffer.lower(nonceMaterial),
-          callStatus
-        );
-      },
-      /*liftString:*/ FfiConverterString.lift
-    )
-  );
-}
-/**
  * Generate a new Ed25519 signing key using secure random number generation.
  * Returns 32 bytes of raw key material suitable for use with other Ed25519 functions.
  */
@@ -802,6 +672,142 @@ export function sign(message: ArrayBuffer, secret: string): string /*throws*/ {
         return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_sign(
           FfiConverterArrayBuffer.lower(message),
           FfiConverterString.lower(secret),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for sealing a message to a member with a suite, from the sender's sealer key.
+ * Returns suite (1 byte) || the suite's own bytes. See cojson-core/FORMAT-V2.md.
+ */
+export function suiteSeal(
+  suite: /*u8*/ number,
+  message: ArrayBuffer,
+  senderSecret: string,
+  recipientId: string,
+  recipientSuitePublicKey: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_suite_seal(
+          FfiConverterUInt8.lower(suite),
+          FfiConverterArrayBuffer.lower(message),
+          FfiConverterString.lower(senderSecret),
+          FfiConverterString.lower(recipientId),
+          FfiConverterArrayBuffer.lower(recipientSuitePublicKey),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for sealing a message to a group's suite key, with no sender.
+ */
+export function suiteSealForGroup(
+  suite: /*u8*/ number,
+  message: ArrayBuffer,
+  recipientSuitePublicKey: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_suite_seal_for_group(
+          FfiConverterUInt8.lower(suite),
+          FfiConverterArrayBuffer.lower(message),
+          FfiConverterArrayBuffer.lower(recipientSuitePublicKey),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for a suite's public key for a 32-byte secret seed.
+ */
+export function suiteSealerPublicKey(
+  suite: /*u8*/ number,
+  secretSeed: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_suite_sealer_public_key(
+          FfiConverterUInt8.lower(suite),
+          FfiConverterArrayBuffer.lower(secretSeed),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for opening a seal made by `suite_seal`.
+ */
+export function suiteUnseal(
+  sealedMessage: ArrayBuffer,
+  recipientSecret: string,
+  recipientSuiteSeed: ArrayBuffer,
+  senderId: string,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_suite_unseal(
+          FfiConverterArrayBuffer.lower(sealedMessage),
+          FfiConverterString.lower(recipientSecret),
+          FfiConverterArrayBuffer.lower(recipientSuiteSeed),
+          FfiConverterString.lower(senderId),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
+ * Uniffi-exposed function for opening a seal made by `suite_seal_for_group`.
+ */
+export function suiteUnsealForGroup(
+  sealedMessage: ArrayBuffer,
+  recipientSuiteSeed: ArrayBuffer,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_suite_unseal_for_group(
+          FfiConverterArrayBuffer.lower(sealedMessage),
+          FfiConverterArrayBuffer.lower(recipientSuiteSeed),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
           callStatus
         );
       },
@@ -2979,46 +2985,6 @@ function uniffiEnsureInitialized() {
     );
   }
   if (
-    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal() !==
-    1393
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_cojson_core_rn_checksum_func_hybrid_seal'
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_seal_for_group() !==
-    26041
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_cojson_core_rn_checksum_func_hybrid_seal_for_group'
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_sealer_public_key() !==
-    6258
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_cojson_core_rn_checksum_func_hybrid_sealer_public_key'
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal() !==
-    55101
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_cojson_core_rn_checksum_func_hybrid_unseal'
-    );
-  }
-  if (
-    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_hybrid_unseal_for_group() !==
-    41344
-  ) {
-    throw new UniffiInternalError.ApiChecksumMismatch(
-      'uniffi_cojson_core_rn_checksum_func_hybrid_unseal_for_group'
-    );
-  }
-  if (
     nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_new_ed25519_signing_key() !==
     3282
   ) {
@@ -3062,6 +3028,46 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_cojson_core_rn_checksum_func_sign'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_suite_seal() !==
+    60196
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_suite_seal'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_suite_seal_for_group() !==
+    57689
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_suite_seal_for_group'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_suite_sealer_public_key() !==
+    58244
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_suite_sealer_public_key'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_suite_unseal() !==
+    40370
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_suite_unseal'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_suite_unseal_for_group() !==
+    1550
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_suite_unseal_for_group'
     );
   }
   if (

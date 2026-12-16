@@ -3,12 +3,13 @@ import { CoValueHeader } from "../coValueCore/verifiedState.js";
 import {
   AgentSecret,
   CryptoProvider,
-  HybridSealerID,
   SealerID,
   SealerSecret,
   SignerID,
   SignerSecret,
+  SuiteSealerID,
 } from "../crypto/crypto.js";
+import type { NumberedSuite } from "../crypto/sealingSuites.js";
 import { AgentID, isAgentID } from "../ids.js";
 import { JsonObject } from "../jsonValue.js";
 import { LocalNode } from "../localNode.js";
@@ -62,8 +63,8 @@ export class RawAccount<
     return initialAdmin;
   }
 
-  publishedHybridSealer(): HybridSealerID | undefined {
-    return this.get("hybridSealer");
+  publishedSuiteSealer(suite: NumberedSuite): SuiteSealerID | undefined {
+    return this.get(`sealer_${suite}`);
   }
 
   override createInvite(_: AccountRole): InviteSecret {
@@ -109,7 +110,7 @@ export interface ControlledAccountOrAgent {
   agentSecret: AgentSecret;
 
   currentAgentID: () => AgentID;
-  publishedHybridSealer: () => HybridSealerID | undefined;
+  publishedSuiteSealer: (suite: NumberedSuite) => SuiteSealerID | undefined;
   currentSignerID: () => SignerID;
   currentSignerSecret: () => SignerSecret;
   currentSealerID: () => SealerID;
@@ -137,8 +138,8 @@ export class ControlledAccount implements ControlledAccountOrAgent {
     return agentID;
   }
 
-  publishedHybridSealer() {
-    return this.account.publishedHybridSealer();
+  publishedSuiteSealer(suite: NumberedSuite) {
+    return this.account.publishedSuiteSealer(suite);
   }
 
   currentSignerID() {
@@ -176,7 +177,7 @@ export class ControlledAgent implements ControlledAccountOrAgent {
     return this.crypto.getAgentID(this.agentSecret);
   }
 
-  publishedHybridSealer() {
+  publishedSuiteSealer() {
     return undefined;
   }
 

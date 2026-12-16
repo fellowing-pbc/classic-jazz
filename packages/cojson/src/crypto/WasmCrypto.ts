@@ -11,11 +11,11 @@ import {
   getSignerId,
   newEd25519SigningKey,
   newX25519PrivateKey,
-  hybridSeal,
-  hybridSealForGroup,
-  hybridSealerPublicKey,
-  hybridUnseal,
-  hybridUnsealForGroup,
+  suiteSeal,
+  suiteSealForGroup,
+  suiteSealerPublicKey,
+  suiteUnseal,
+  suiteUnsealForGroup,
   seal,
   sealForGroup,
   shortHash,
@@ -46,6 +46,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import type { NumberedSuite } from "./sealingSuites.js";
 import { isCloudflare, isEvalAllowed } from "../platformUtils.js";
 
 type Blake3State = Blake3Hasher;
@@ -187,56 +188,67 @@ export class WasmCrypto extends CryptoProvider<Blake3State> {
     ) as Stringified<T>;
   }
 
-  protected hybridSealerPublicKeyRaw(secretSeed: Uint8Array): Uint8Array {
-    return hybridSealerPublicKey(secretSeed);
+  protected suiteSealerPublicKeyRaw(
+    suite: NumberedSuite,
+    secretSeed: Uint8Array,
+  ): Uint8Array {
+    return suiteSealerPublicKey(suite, secretSeed);
   }
 
-  protected hybridSealRaw(
+  protected suiteSealRaw(
+    suite: NumberedSuite,
     message: Uint8Array,
     senderSecret: SealerSecret,
     recipientID: SealerID,
-    recipientHybridPublicKey: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
-    return hybridSeal(
+    return suiteSeal(
+      suite,
       message,
       senderSecret,
       recipientID,
-      recipientHybridPublicKey,
+      recipientSuitePublicKey,
       nonceMaterial,
     );
   }
 
-  protected hybridUnsealRaw(
+  protected suiteUnsealRaw(
     sealed: Uint8Array,
     recipientSecret: SealerSecret,
-    recipientHybridSeed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
     senderID: SealerID,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
-    return hybridUnseal(
+    return suiteUnseal(
       sealed,
       recipientSecret,
-      recipientHybridSeed,
+      recipientSuiteSeed,
       senderID,
       nonceMaterial,
     );
   }
 
-  protected hybridSealForGroupRaw(
+  protected suiteSealForGroupRaw(
+    suite: NumberedSuite,
     message: Uint8Array,
-    recipientHybridPublicKey: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
-    return hybridSealForGroup(message, recipientHybridPublicKey, nonceMaterial);
+    return suiteSealForGroup(
+      suite,
+      message,
+      recipientSuitePublicKey,
+      nonceMaterial,
+    );
   }
 
-  protected hybridUnsealForGroupRaw(
+  protected suiteUnsealForGroupRaw(
     sealed: Uint8Array,
-    recipientHybridSeed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
-    return hybridUnsealForGroup(sealed, recipientHybridSeed, nonceMaterial);
+    return suiteUnsealForGroup(sealed, recipientSuiteSeed, nonceMaterial);
   }
 
   seal<T extends JsonValue>({

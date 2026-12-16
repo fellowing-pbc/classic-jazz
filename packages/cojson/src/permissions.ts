@@ -10,13 +10,17 @@ import {
   isInheritableRole,
   isSelfExtension,
 } from "./coValues/group.js";
-import { HybridSealerShortID, KeyID, SealerID } from "./crypto/crypto.js";
+import { KeyID, SealerID } from "./crypto/crypto.js";
+import {
+  isInviteSuiteSealerField,
+  isSuiteSealerField,
+  parseSuiteKeyRevelationField,
+} from "./crypto/sealingSuites.js";
 import {
   AgentID,
   ParentGroupReference,
   RawCoID,
   getParentGroupId,
-  isAgentID,
 } from "./ids.js";
 import { JsonValue } from "./jsonValue.js";
 import { expectGroup } from "./typeUtils/expectGroup.js";
@@ -307,22 +311,12 @@ function determineValidTransactionsForGroup(
       transaction.markValid();
       continue;
     } else if (
-      (change.key as string) === "groupHybridSealer" ||
-      (change.key as string) === "hybridSealer"
+      isSuiteSealerField(change.key) ||
+      isInviteSuiteSealerField(change.key)
     ) {
       // An account is its own admin, so this covers an account publishing its key.
       if (!canAdmin(transactorRole)) {
-        transaction.markInvalid("Only admins can set hybrid sealers");
-        continue;
-      }
-
-      transaction.markValid();
-      continue;
-    } else if (isInviteHybridSealerField(change.key)) {
-      if (!canAdmin(transactorRole)) {
-        transaction.markInvalid(
-          "Only admins can set an invite's hybrid sealer",
-        );
+        transaction.markInvalid("Only admins can set a suite's sealers");
         continue;
       }
 
@@ -348,7 +342,7 @@ function determineValidTransactionsForGroup(
       isKeyForKeyField(change.key) ||
       isKeyForAccountField(change.key) ||
       isKeySealedForGroupField(change.key) ||
-      isHybridKeyRevelationField(change.key)
+      parseSuiteKeyRevelationField(change.key)
     ) {
       if (
         transactorRole !== "admin" &&
@@ -627,26 +621,6 @@ export function isKeyForAccountField(
     (co.startsWith("key_") &&
       (co.includes("_for_sealer") || co.includes("_for_co"))) ||
     co.includes("_for_everyone")
-  );
-}
-
-function isInviteHybridSealerField(
-  key: string,
-): key is `hybridSealerFor_${AgentID}` {
-  return (
-    key.startsWith("hybridSealerFor_") &&
-    isAgentID(key.slice("hybridSealerFor_".length))
-  );
-}
-
-export function isHybridKeyRevelationField(
-  co: string,
-): co is
-  | `${KeyID}_hybridFor_${RawAccountID | AgentID}`
-  | `${KeyID}_hybridSealedFor_${HybridSealerShortID}` {
-  return (
-    co.startsWith("key_") &&
-    (co.includes("_hybridFor_") || co.includes("_hybridSealedFor_"))
   );
 }
 

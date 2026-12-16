@@ -23,6 +23,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import type { NumberedSuite } from "./sealingSuites.js";
 import {
   blake3HashOnce,
   blake3HashOnceWithContext,
@@ -35,11 +36,11 @@ import {
   getSignerId,
   shortHash,
   sign,
-  hybridSeal,
-  hybridSealForGroup,
-  hybridSealerPublicKey,
-  hybridUnseal,
-  hybridUnsealForGroup,
+  suiteSeal,
+  suiteSealForGroup,
+  suiteSealerPublicKey,
+  suiteUnseal,
+  suiteUnsealForGroup,
   seal,
   sealForGroup,
   unseal,
@@ -102,69 +103,78 @@ export class RNCrypto extends CryptoProvider<Blake3State> {
     return shortHash(stableStringify(value)) as ShortHash;
   }
 
-  protected hybridSealerPublicKeyRaw(secretSeed: Uint8Array): Uint8Array {
-    return new Uint8Array(hybridSealerPublicKey(toArrayBuffer(secretSeed)));
+  protected suiteSealerPublicKeyRaw(
+    suite: NumberedSuite,
+    secretSeed: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteSealerPublicKey(suite, toArrayBuffer(secretSeed)),
+    );
   }
 
-  protected hybridSealRaw(
+  protected suiteSealRaw(
+    suite: NumberedSuite,
     message: Uint8Array,
     senderSecret: SealerSecret,
     recipientID: SealerID,
-    recipientHybridPublicKey: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
     return new Uint8Array(
-      hybridSeal(
+      suiteSeal(
+        suite,
         toArrayBuffer(message),
         senderSecret,
         recipientID,
-        toArrayBuffer(recipientHybridPublicKey),
+        toArrayBuffer(recipientSuitePublicKey),
         toArrayBuffer(nonceMaterial),
       ),
     );
   }
 
-  protected hybridUnsealRaw(
+  protected suiteUnsealRaw(
     sealed: Uint8Array,
     recipientSecret: SealerSecret,
-    recipientHybridSeed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
     senderID: SealerID,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
     return new Uint8Array(
-      hybridUnseal(
+      suiteUnseal(
         toArrayBuffer(sealed),
         recipientSecret,
-        toArrayBuffer(recipientHybridSeed),
+        toArrayBuffer(recipientSuiteSeed),
         senderID,
         toArrayBuffer(nonceMaterial),
       ),
     );
   }
 
-  protected hybridSealForGroupRaw(
+  protected suiteSealForGroupRaw(
+    suite: NumberedSuite,
     message: Uint8Array,
-    recipientHybridPublicKey: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
     return new Uint8Array(
-      hybridSealForGroup(
+      suiteSealForGroup(
+        suite,
         toArrayBuffer(message),
-        toArrayBuffer(recipientHybridPublicKey),
+        toArrayBuffer(recipientSuitePublicKey),
         toArrayBuffer(nonceMaterial),
       ),
     );
   }
 
-  protected hybridUnsealForGroupRaw(
+  protected suiteUnsealForGroupRaw(
     sealed: Uint8Array,
-    recipientHybridSeed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
     nonceMaterial: Uint8Array,
   ): Uint8Array {
     return new Uint8Array(
-      hybridUnsealForGroup(
+      suiteUnsealForGroup(
         toArrayBuffer(sealed),
-        toArrayBuffer(recipientHybridSeed),
+        toArrayBuffer(recipientSuiteSeed),
         toArrayBuffer(nonceMaterial),
       ),
     );

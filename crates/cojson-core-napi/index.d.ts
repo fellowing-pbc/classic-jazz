@@ -207,24 +207,6 @@ export declare function getSealerId(secret: Uint8Array): string
  */
 export declare function getSignerId(secret: Uint8Array): string
 
-/**
- * NAPI-exposed function for sealing a message to a member with X-Wing, from the sender's sealer key.
- * Returns suite (1 byte) || X-Wing ciphertext (1120 bytes) || XSalsa20-Poly1305 box.
- */
-export declare function hybridSeal(message: Uint8Array, senderSecret: string, recipientId: string, recipientHybridPublicKey: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
-
-/** NAPI-exposed function for the 1216-byte X-Wing public key of a 32-byte secret seed. */
-export declare function hybridSealerPublicKey(secretSeed: Uint8Array): Uint8Array
-
-/** NAPI-exposed function for sealing a message to a group's X-Wing key, with no sender. */
-export declare function hybridSealForGroup(message: Uint8Array, recipientHybridPublicKey: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
-
-/** NAPI-exposed function for opening a seal made by `hybridSeal`. */
-export declare function hybridUnseal(sealedMessage: Uint8Array, recipientSecret: string, recipientHybridSeed: Uint8Array, senderId: string, nonceMaterial: Uint8Array): Uint8Array
-
-/** NAPI-exposed function for opening a seal made by `hybridSealForGroup`. */
-export declare function hybridUnsealForGroup(sealedMessage: Uint8Array, recipientHybridSeed: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
-
 /** KnownState as a native JavaScript object (no JSON serialization needed) */
 export interface KnownState {
   id: string
@@ -280,6 +262,24 @@ export declare function shortHash(value: string): string
  * Returns base58-encoded signature with "signature_z" prefix or throws JsError if signing fails.
  */
 export declare function sign(message: Uint8Array, secret: Uint8Array): string
+
+/**
+ * NAPI-exposed function for sealing a message to a member with a suite, from the sender's sealer key.
+ * Returns suite (1 byte) || the suite's own bytes. See cojson-core/FORMAT-V2.md.
+ */
+export declare function suiteSeal(suite: number, message: Uint8Array, senderSecret: string, recipientId: string, recipientSuitePublicKey: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
+
+/** NAPI-exposed function for a suite's public key for a 32-byte secret seed. */
+export declare function suiteSealerPublicKey(suite: number, secretSeed: Uint8Array): Uint8Array
+
+/** NAPI-exposed function for sealing a message to a group's suite key, with no sender. */
+export declare function suiteSealForGroup(suite: number, message: Uint8Array, recipientSuitePublicKey: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
+
+/** NAPI-exposed function for opening a seal made by `suiteSeal`. */
+export declare function suiteUnseal(sealedMessage: Uint8Array, recipientSecret: string, recipientSuiteSeed: Uint8Array, senderId: string, nonceMaterial: Uint8Array): Uint8Array
+
+/** NAPI-exposed function for opening a seal made by `suiteSealForGroup`. */
+export declare function suiteUnsealForGroup(sealedMessage: Uint8Array, recipientSuiteSeed: Uint8Array, nonceMaterial: Uint8Array): Uint8Array
 
 /**
  * NAPI-exposed function for unsealing a message using X25519 + XSalsa20-Poly1305.

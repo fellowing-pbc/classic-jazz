@@ -33,6 +33,7 @@ import {
 } from "./coValues/group.js";
 import { CO_VALUE_LOADING_CONFIG } from "./config.js";
 import { AgentSecret, CryptoProvider } from "./crypto/crypto.js";
+import { NUMBERED_SUITES, SEALING_SUITES } from "./crypto/sealingSuites.js";
 import { AgentID, RawCoID, SessionID, isAgentID, isRawCoID } from "./ids.js";
 import { logger } from "./logger.js";
 import { StorageAPI } from "./storage/index.js";
@@ -342,8 +343,7 @@ export class LocalNode {
 
     rawAccount.set(accountAgentID, "admin", "trusting");
 
-    const hybridSealer = crypto.getHybridSealerID(initialAgentSecret);
-    rawAccount.set("hybridSealer", hybridSealer, "trusting");
+    publishSuiteSealers(rawAccount, crypto, initialAgentSecret);
 
     const readKey = crypto.newRandomKeySecret();
     const nOnceMaterial = {
@@ -351,14 +351,16 @@ export class LocalNode {
       tx: rawAccount.core.nextTransactionID(),
     };
 
-    if (crypto.sealingMode === "hybrid") {
+    const suite = crypto.sealingSuite;
+    if (suite !== SEALING_SUITES.classic) {
       rawAccount.set(
-        `${readKey.id}_hybridFor_${accountAgentID}`,
-        crypto.sealHybrid({
+        `${readKey.id}_sealedFor_${suite}_${accountAgentID}`,
+        crypto.sealWithSuite({
+          suite,
           message: readKey.secret,
           from: crypto.getAgentSealerSecret(initialAgentSecret),
           to: crypto.getAgentSealerID(accountAgentID),
-          toHybrid: hybridSealer,
+          toSuiteSealer: crypto.getSuiteSealerID(suite, initialAgentSecret),
           nOnceMaterial,
         }),
         "trusting",
@@ -515,16 +517,10 @@ export class LocalNode {
         );
       }
 
-      // An account from before hybrid sealing publishes its hybrid key the
-      // first time it loads on a build that has it.
-      if (!account.get("hybridSealer")) {
-        account.set(
-          "hybridSealer",
-          crypto.getHybridSealerID(accountSecret),
-          "trusting",
-        );
+      publishSuiteSealers(account, crypto, accountSecret);
+      if (crypto.sealingSuite !== SEALING_SUITES.classic) {
+        account.ensureSealedTo(crypto.sealingSuite);
       }
-      account.ensureHybridSealing();
 
       const profileID = account.get("profile");
       if (!profileID) {
@@ -954,19 +950,21 @@ export class LocalNode {
       in: groupCoValue.id,
       tx: groupCoValue.nextTransactionID(),
     };
-    const hybridSealer =
-      this.crypto.sealingMode === "hybrid"
-        ? group.hybridSealerOf(account.id)
+    const suite = this.crypto.sealingSuite;
+    const suiteSealer =
+      suite !== SEALING_SUITES.classic
+        ? group.suiteSealerOf(suite, account.id)
         : undefined;
 
-    if (hybridSealer) {
+    if (suite !== SEALING_SUITES.classic && suiteSealer) {
       group.set(
-        `${readKey.id}_hybridFor_${account.id}`,
-        this.crypto.sealHybrid({
+        `${readKey.id}_sealedFor_${suite}_${account.id}`,
+        this.crypto.sealWithSuite({
+          suite,
           message: readKey.secret,
           from: account.currentSealerSecret(),
           to: account.currentSealerID(),
-          toHybrid: hybridSealer,
+          toSuiteSealer: suiteSealer,
           nOnceMaterial,
         }),
         "trusting",
@@ -994,8 +992,8 @@ export class LocalNode {
       formatGroupSealerValue(readKey.id, groupSealer.publicKey),
       "trusting",
     );
-    if (this.crypto.sealingMode === "hybrid") {
-      group.setGroupHybridSealer(readKey.id, readKey.secret);
+    if (suite !== SEALING_SUITES.classic) {
+      group.setGroupSuiteSealer(suite, readKey.id, readKey.secret);
     }
 
     return group;
@@ -1080,3 +1078,24 @@ export type ResolveAccountAgentError =
   | LoadCoValueCoreError
   | AccountUnavailableFromAllPeersError
   | UnexpectedlyNotAccountError;
+
+/**
+ * Publishes the account's public key for each suite this build knows. An
+ * account from before a suite gets its key the first time it loads on a build
+ * that has it.
+ */
+function publishSuiteSealers(
+  account: RawGroup,
+  crypto: CryptoProvider,
+  agentSecret: AgentSecret,
+) {
+  for (const suite of NUMBERED_SUITES) {
+    if (!account.get(`sealer_${suite}`)) {
+      account.set(
+        `sealer_${suite}`,
+        crypto.getSuiteSealerID(suite, agentSecret),
+        "trusting",
+      );
+    }
+  }
+}
