@@ -542,6 +542,39 @@ export function decrypt(ciphertext, key_secret, nonce_material) {
 }
 
 /**
+ * WASM-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+ * Takes the same arguments as `decrypt`, and throws when the ciphertext was changed or
+ * comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+ * @param {Uint8Array | number[]} ciphertext
+ * @param {string} key_secret
+ * @param {Uint8Array | number[]} nonce_material
+ * @returns {Uint8Array}
+ */
+export function decryptCipher1(ciphertext, key_secret, nonce_material) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(ciphertext, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(key_secret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(nonce_material, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.decryptCipher1(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+
+/**
  * WASM-exposed function for XSalsa20 decryption without authentication.
  * - `key`: 32-byte key for decryption (must match encryption key)
  * - `nonce_material`: Raw bytes used to generate a 24-byte nonce (must match encryption)

@@ -6,6 +6,7 @@ import {
   blake3HashOnce,
   blake3HashOnceWithContext,
   decrypt,
+  decryptCipher1,
   encrypt,
   getSealerId,
   getSignerId,
@@ -46,6 +47,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import { parseEncryptedText } from "./contentCiphers.js";
 import type { NumberedSuite } from "./sealingSuites.js";
 import { isCloudflare, isEvalAllowed } from "../platformUtils.js";
 
@@ -179,9 +181,11 @@ export class WasmCrypto extends CryptoProvider<Blake3State> {
     keySecret: KeySecret,
     nOnceMaterial: N,
   ): Stringified<T> {
+    const { cipher, ciphertext } = parseEncryptedText(encrypted);
+    const decryptBytes = cipher === 1 ? decryptCipher1 : decrypt;
     return textDecoder.decode(
-      decrypt(
-        base64URLtoBytes(encrypted.substring("encrypted_U".length)),
+      decryptBytes(
+        ciphertext,
         keySecret,
         textEncoder.encode(stableStringify(nOnceMaterial)),
       ),

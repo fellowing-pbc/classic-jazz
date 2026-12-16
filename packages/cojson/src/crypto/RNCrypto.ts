@@ -23,6 +23,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import { parseEncryptedText } from "./contentCiphers.js";
 import type { NumberedSuite } from "./sealingSuites.js";
 import {
   blake3HashOnce,
@@ -30,6 +31,7 @@ import {
   verify,
   encrypt,
   decrypt,
+  decryptCipher1,
   newEd25519SigningKey,
   newX25519PrivateKey,
   getSealerId,
@@ -346,11 +348,12 @@ export class RNCrypto extends CryptoProvider<Blake3State> {
     keySecret: CojsonInternalTypes.KeySecret,
     nOnceMaterial: N,
   ): Stringified<T> {
-    const buffer = base64URLtoBytes(encrypted.substring("encrypted_U".length));
+    const { cipher, ciphertext } = parseEncryptedText(encrypted);
+    const decryptBytes = cipher === 1 ? decryptCipher1 : decrypt;
 
     const decrypted = textDecoder.decode(
-      decrypt(
-        toArrayBuffer(buffer),
+      decryptBytes(
+        toArrayBuffer(ciphertext),
         keySecret,
         toArrayBuffer(textEncoder.encode(stableStringify(nOnceMaterial))),
       ),

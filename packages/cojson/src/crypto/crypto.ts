@@ -12,6 +12,7 @@ import { Stringified, parseJSON, stableStringify } from "../jsonStringify.js";
 import { JsonValue } from "../jsonValue.js";
 import { logger } from "../logger.js";
 import { Transaction } from "../coValueCore/verifiedState.js";
+import type { EncryptedText } from "./contentCiphers.js";
 import {
   type NumberedSuite,
   SEALING_SUITES,
@@ -550,7 +551,7 @@ export const shortHashLength = 19;
 export type Encrypted<
   T extends JsonValue,
   N extends JsonValue,
-> = `encrypted_U${string}` & { __type: T; __nOnceMaterial: N };
+> = EncryptedText & { __type: T; __nOnceMaterial: N };
 
 export type KeySecret = `keySecret_z${string}`;
 export type KeyID = `key_z${string}`;

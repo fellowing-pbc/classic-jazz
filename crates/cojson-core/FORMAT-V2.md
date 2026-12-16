@@ -1,6 +1,8 @@
-# Sealing format v2: sealing by suite
+# Format v2: sealing by suite, content by cipher
 
 A suite is a number that fixes how a copy of a key is sealed. Suite 0 is the classic seal, X25519 alone. Suite 1 uses X-Wing (X25519 plus ML-KEM-768), so breaking it takes breaking both. This page freezes the bytes, the records, and the rules. Once a build writes these records, every later build must read them, so nothing here changes. A new construction takes a new suite number, and its own records.
+
+The last section, [Content encryption](#content-encryption), freezes how transactions and keys are encrypted with a read key. Its cipher numbers are apart from the suite numbers.
 
 Code: [`src/crypto/suite_seal.rs`](src/crypto/suite_seal.rs), `packages/cojson/src/crypto/sealingSuites.ts` for the numbers and record names, and `packages/cojson/src/crypto/crypto.ts` for the key derivation. Vectors: [`data/suite-1-seal-vectors.json`](data/suite-1-seal-vectors.json).
 
@@ -109,3 +111,41 @@ A build from before v2 has no rule for these names and drops them as invalid. It
 ## Test vectors
 
 `data/suite-1-seal-vectors.json` holds one seal of each kind for suite 1, made with fixed encapsulation randomness: recipient seed `07` × 32, sender X25519 secret `01` × 32, recipient X25519 secret `02` × 32, encapsulation randomness `2a` × 64. `suite_seal::tests::frozen_vectors` remakes and opens them, and the wasm and napi tests open them through each binding. The key derivation is frozen in `packages/cojson/src/tests/suiteSealing.test.ts`, on each backend. A new suite adds its own file and leaves this one as it is.
+
+## Content encryption
+
+A content cipher is a number that fixes how a read key encrypts content. The text's prefix says which. A prefix the build doesn't know fails to open.
+
+| Cipher | Prefix | Meaning | This build |
+| --- | --- | --- | --- |
+| 0 | `encrypted_U` | XSalsa20 with no tag, as before v2 | reads and writes |
+| 1 | `encrypted_1_U` | XChaCha20-Poly1305, as in draft-irtf-cfrg-xchacha-03 | reads |
+
+After the prefix comes base64url with padding. In cipher 1 it holds the ciphertext, then its 16-byte tag. The key is the read key secret's 32 raw bytes.
+
+### Cipher 1's nonce and additional data
+
+The nonce is the first 24 bytes of BLAKE3 over the nonce input. All of these are UTF-8 strings, joined with nothing between them.
+
+| Content | Nonce input | Additional data |
+| --- | --- | --- |
+| A transaction's changes | `<place>` | `<place><key ID>` |
+| A transaction's meta | `<place>/meta` | `<place><key ID>/meta` |
+| A key encrypted with another key, `<key ID>_for_<key ID>` | `<keys>` | `<keys>` |
+
+- `<place>` is the stable JSON of `{ in: <CoValue ID>, tx: { sessionID, txIndex } }`, as in cipher 0.
+- `<keys>` is the stable JSON of `{ encryptedID, encryptingID }`, as in cipher 0.
+- `<key ID>` is the transaction's `keyUsed`.
+
+Cipher 0 encrypts a transaction's changes and meta with one nonce. Cipher 1 can't: two messages under one nonce give away both, and let anyone who sees them forge more. So meta has its own.
+
+The additional data ties content to its place and its key. Moved to another CoValue, session, index, or key ID, or swapped between changes and meta, it fails to open.
+
+### Rules
+
+- **Every build from here on reads both ciphers**, side by side in one CoValue. Nothing is encrypted again.
+- **No build writes cipher 1 yet.** A build from before it can't load a CoValue that holds a transaction in it, so a writer waits until those builds are gone.
+
+### Test vectors
+
+`data/content-cipher-1-vectors.json` holds one of each kind, made with `@noble/ciphers` and `@noble/hashes`. `tests/content_cipher_1.rs` opens them through a session log. `packages/cojson/src/tests/contentCipher1.test.ts` makes them again with that other implementation, and opens them on each backend.

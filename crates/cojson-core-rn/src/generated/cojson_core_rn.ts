@@ -197,6 +197,33 @@ export function decrypt(
   );
 }
 /**
+ * Uniffi-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+ * Takes the same arguments as `decrypt`, and fails when the ciphertext was changed or
+ * comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+ */
+export function decryptCipher1(
+  ciphertext: ArrayBuffer,
+  keySecret: string,
+  nonceMaterial: ArrayBuffer
+): ArrayBuffer /*throws*/ {
+  return FfiConverterArrayBuffer.lift(
+    uniffiCaller.rustCallWithError(
+      /*liftError:*/ FfiConverterTypeCryptoErrorUniffi.lift.bind(
+        FfiConverterTypeCryptoErrorUniffi
+      ),
+      /*caller:*/ (callStatus) => {
+        return nativeModule().ubrn_uniffi_cojson_core_rn_fn_func_decrypt_cipher_1(
+          FfiConverterArrayBuffer.lower(ciphertext),
+          FfiConverterString.lower(keySecret),
+          FfiConverterArrayBuffer.lower(nonceMaterial),
+          callStatus
+        );
+      },
+      /*liftString:*/ FfiConverterString.lift
+    )
+  );
+}
+/**
  * Uniffi-exposed function for XSalsa20 decryption without authentication.
  * - `key`: 32-byte key for decryption (must match encryption key)
  * - `nonce_material`: Raw bytes used to generate a 24-byte nonce (must match encryption)
@@ -2871,6 +2898,14 @@ function uniffiEnsureInitialized() {
   ) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_cojson_core_rn_checksum_func_decrypt'
+    );
+  }
+  if (
+    nativeModule().ubrn_uniffi_cojson_core_rn_checksum_func_decrypt_cipher_1() !==
+    37515
+  ) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_cojson_core_rn_checksum_func_decrypt_cipher_1'
     );
   }
   if (

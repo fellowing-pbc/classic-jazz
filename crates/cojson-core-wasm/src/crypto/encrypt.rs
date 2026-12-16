@@ -32,3 +32,19 @@ pub fn decrypt(
         nonce_material,
     )?)
 }
+
+/// WASM-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+/// Takes the same arguments as `decrypt`, and throws when the ciphertext was changed or
+/// comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+#[wasm_bindgen(js_name = decryptCipher1)]
+pub fn decrypt_cipher_1(
+    ciphertext: &[u8],
+    key_secret: &str,
+    nonce_material: &[u8],
+) -> Result<Box<[u8]>, JsError> {
+    Ok(encrypt_crypto::decrypt_cipher_1(
+        ciphertext,
+        key_secret,
+        nonce_material,
+    )?)
+}

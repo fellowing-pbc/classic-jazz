@@ -13,8 +13,12 @@ impl NonceGenerator {
     }
 
     pub fn get_nonce(&self, tx_index: u32) -> [u8; 24] {
-        let nonce_material = self.generate_nonce_material(tx_index);
-        self.generate_json_nonce(&nonce_material)
+        self.generate_nonce(self.get_nonce_material(tx_index).as_bytes())
+    }
+
+    /// The stable JSON of `{ in: <CoValue ID>, tx: <transaction ID> }`.
+    pub fn get_nonce_material(&self, tx_index: u32) -> String {
+        self.generate_nonce_material(tx_index).to_string()
     }
 
     /// Generate the nonce material (as JSON) for a given transaction index.
@@ -35,19 +39,13 @@ impl NonceGenerator {
     }
 
     /// Generate a 24-byte nonce from arbitrary bytes using blake3.
-    fn generate_nonce(&self, material: &[u8]) -> [u8; 24] {
+    pub fn generate_nonce(&self, material: &[u8]) -> [u8; 24] {
         let mut hasher = blake3::Hasher::new();
         hasher.update(material);
         let mut output = [0u8; 24];
         let mut output_reader = hasher.finalize_xof();
         output_reader.fill(&mut output);
         output
-    }
-
-    /// Generate a 24-byte nonce from a JSON value by serializing it and hashing.
-    fn generate_json_nonce(&self, material: &JsonValue) -> [u8; 24] {
-        let stable_json = serde_json::to_string(&material).unwrap();
-        self.generate_nonce(stable_json.as_bytes())
     }
 }
 
