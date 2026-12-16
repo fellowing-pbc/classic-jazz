@@ -1,0 +1,35 @@
+{
+  "about": "Frozen vectors for content cipher 1, XChaCha20-Poly1305. See FORMAT-V2.md, Content encryption. Made with @noble/ciphers and @noble/hashes, not with this crate. Never change these bytes. A new cipher gets its own file.",
+  "key": {
+    "id": "key_zFrozen",
+    "secret": "keySecret_z3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh"
+  },
+  "transaction": {
+    "coID": "co_zFrozen",
+    "sessionID": "co_zFrozen_session_zFrozen",
+    "txIndex": 0,
+    "changes": {
+      "plaintext": "[{\"key\":\"hello\",\"op\":\"set\",\"value\":\"wörld\"}]",
+      "nonceInput": "{\"in\":\"co_zFrozen\",\"tx\":{\"sessionID\":\"co_zFrozen_session_zFrozen\",\"txIndex\":0}}",
+      "nonce": "853740fa39273f21c3ec28fba228fcf0dd9d27c8bf56c21b",
+      "additionalData": "{\"in\":\"co_zFrozen\",\"tx\":{\"sessionID\":\"co_zFrozen_session_zFrozen\",\"txIndex\":0}}key_zFrozen",
+      "encrypted": "encrypted_1_UGe_tQewJX7LBSibF9s-TCj0C8VnXnF-jrQEiohpzr6rpHhFdYLtWXuFBqGBbRduuEjus54Q4tOFcOf4_Sw=="
+    },
+    "meta": {
+      "plaintext": "{\"meta\":true}",
+      "nonceInput": "{\"in\":\"co_zFrozen\",\"tx\":{\"sessionID\":\"co_zFrozen_session_zFrozen\",\"txIndex\":0}}/meta",
+      "nonce": "92c3bce0f934e02b71d187e3e989e27da289a4a777e717f8",
+      "additionalData": "{\"in\":\"co_zFrozen\",\"tx\":{\"sessionID\":\"co_zFrozen_session_zFrozen\",\"txIndex\":0}}key_zFrozen/meta",
+      "encrypted": "encrypted_1_UjlaO2gmUNvcW26fNcMPjTBGY1Ub8vnGgcmbl3qs="
+    }
+  },
+  "keySecret": {
+    "encryptedID": "key_zOlder",
+    "encryptingID": "key_zFrozen",
+    "plaintext": "\"keySecret_zUS517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx\"",
+    "nonceInput": "{\"encryptedID\":\"key_zOlder\",\"encryptingID\":\"key_zFrozen\"}",
+    "nonce": "1827093bdb59ececf4f77e95d826e3b8411deecce858f1f1",
+    "additionalData": "{\"encryptedID\":\"key_zOlder\",\"encryptingID\":\"key_zFrozen\"}",
+    "encrypted": "encrypted_1_UhBCcFxr9z2QcgN0wYd9QZuvB7I6BtbIDUmfASekLHxDd5AtK3L_QqhYBnQotgMkgIubKbq1w5lWOIv5K0QWKTl1ky1WDTI12"
+  }
+}

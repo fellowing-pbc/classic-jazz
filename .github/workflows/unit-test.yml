@@ -36,3 +36,15 @@ jobs:
 
       - name: Unit Tests
         run: pnpm test:ci --no-file-parallelism
+
+  rust-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust Tests
+        working-directory: crates
+        run: cargo test --workspace --locked

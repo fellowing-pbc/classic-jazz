@@ -8,6 +8,9 @@ pub enum CoJsonCoreError {
     #[error("Invalid encrypted prefix in transaction")]
     InvalidEncryptedPrefix,
 
+    #[error("Encrypted content was changed, moved, or made with another key")]
+    ContentAuthentication,
+
     #[error("Base64 decoding failed")]
     Base64Decode(#[from] base64::DecodeError),
 
