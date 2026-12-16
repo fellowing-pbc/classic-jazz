@@ -15,7 +15,18 @@ import type {
   SealedForGroup,
   SealerID,
   SealerSecret,
+  SuiteSealed,
+  SuiteSealedForGroup,
+  SuiteSealerID,
+  SuiteSealerShortID,
 } from "../crypto/crypto.js";
+import {
+  NUMBERED_SUITES,
+  type NumberedSuite,
+  SEALING_SUITES,
+  isSuiteSealerShortID,
+  parseSuiteKeyRevelationField,
+} from "../crypto/sealingSuites.js";
 import {
   AgentID,
   ChildGroupReference,
@@ -30,7 +41,9 @@ import {
   AccountRole,
   Role,
   isAccountRole,
+  isKeyForAccountField,
   isKeyForKeyField,
+  isKeySealedForGroupField,
 } from "../permissions.js";
 import { accountOrAgentIDfromSessionID } from "../typeUtils/accountOrAgentIDfromSessionID.js";
 import { expectGroup } from "../typeUtils/expectGroup.js";
@@ -89,6 +102,12 @@ function extractReadKeyID(groupSealerValue: string): KeyID | undefined {
   return undefined;
 }
 
+function extractSuiteSealerID(groupSuiteSealerValue: string): SuiteSealerID {
+  return groupSuiteSealerValue.substring(
+    groupSuiteSealerValue.indexOf("@") + 1,
+  ) as SuiteSealerID;
+}
+
 export type ParentGroupReferenceRole =
   | "revoked"
   | "extend"
@@ -106,8 +125,18 @@ export type GroupShape = {
   // Group-level asymmetric encryption key (public portion only)
   // Private key is derived from readKey, not stored
   groupSealer?: `${KeyID}@${SealerID}`;
+  // The records of a numbered suite, see crates/cojson-core/FORMAT-V2.md.
+  // On an account: its public key for the suite, from the account secret.
+  [sealerOfSuite: `sealer_${number}`]: SuiteSealerID;
+  // The suite's twin of groupSealer, derived from the same read key.
+  [groupSealerOfSuite: `groupSealer_${number}`]: `${KeyID}@${SuiteSealerID}`;
+  // An invite's public key for the suite. Only the admin making the invite holds its secret.
+  [sealerOfInvite: `sealerFor_${number}_${AgentID}`]: SuiteSealerID;
   [writeKeyFor: `writeKeyFor_${RawAccountID | AgentID}`]: KeyID;
   [revelationFor: `${KeyID}_for_${RawAccountID | AgentID}`]: Sealed<KeySecret>;
+  [
+    suiteRevelationFor: `${KeyID}_sealedFor_${number}_${RawAccountID | AgentID}`
+  ]: SuiteSealed<KeySecret>;
   [revelationFor: `${KeyID}_for_${Everyone}`]: KeySecret;
   [oldKeyForNewKey: `${KeyID}_for_${KeyID}`]: Encrypted<
     KeySecret,
@@ -116,6 +145,9 @@ export type GroupShape = {
   // Key revelations encrypted to group sealer (from non-members extending child groups)
   // Using _sealedFor_ prefix to distinguish from _for_ patterns used for member/key revelations
   [keyForSealer: `${KeyID}_sealedFor_${SealerID}`]: SealedForGroup<KeySecret>;
+  [
+    keyForSuiteSealer: `${KeyID}_sealedFor_${number}_${SuiteSealerShortID}`
+  ]: SuiteSealedForGroup<KeySecret>;
   [parent: ParentGroupReference]: ParentGroupReferenceRole;
   [child: ChildGroupReference]: "revoked" | "extend";
 };
@@ -212,6 +244,42 @@ function healMissingGroupSealer(group: RawGroup) {
   );
 }
 
+/**
+ * When the node writes a numbered suite, an admin or manager gives the group
+ * that suite's sealer for its current read key, so a non-member can seal to it.
+ */
+function healGroupSuiteSealer(group: RawGroup) {
+  const suite = group.core.node.crypto.sealingSuite;
+  if (suite === SEALING_SUITES.classic) {
+    return;
+  }
+
+  const readKeyId = group.get("readKey");
+  if (!readKeyId || suiteSealerReadKeyID(group, suite) === readKeyId) {
+    return;
+  }
+
+  const directRole = group.get(group.core.node.getCurrentAccountOrAgentID());
+  if (directRole !== "admin" && directRole !== "manager") {
+    return;
+  }
+
+  const readKeySecret = group.getReadKey(readKeyId);
+  if (!readKeySecret) {
+    return;
+  }
+
+  group.setGroupSuiteSealer(suite, readKeyId, readKeySecret);
+}
+
+function suiteSealerReadKeyID(
+  group: RawGroup,
+  suite: NumberedSuite,
+): KeyID | undefined {
+  const value = group.get(`groupSealer_${suite}`);
+  return value ? extractReadKeyID(value) : undefined;
+}
+
 function needsKeyRotation(group: RawGroup) {
   const myRole = group.myRole();
 
@@ -268,12 +336,22 @@ function revokedMemberHoldsReadKey(group: RawGroup) {
     return false;
   }
 
+  // Any suite's copy counts, one this build can't open included.
+  const sealedWithASuiteTo = new Set<string>();
+  for (const key of group.keys()) {
+    const sealed = parseSuiteKeyRevelationField(key);
+    if (sealed?.keyID === readKeyId) {
+      sealedWithASuiteTo.add(sealed.recipient);
+    }
+  }
+
   return group
     .getMemberKeys()
     .some(
       (memberKey) =>
         group.get(memberKey) === "revoked" &&
-        group.get(`${readKeyId}_for_${memberKey}`) !== undefined,
+        (group.get(`${readKeyId}_for_${memberKey}`) !== undefined ||
+          sealedWithASuiteTo.has(memberKey)),
     );
 }
 
@@ -473,6 +551,7 @@ export class RawGroup<
       rotateReadKeyIfRevokedMemberHoldsIt(this);
       healMissingKeyForEveryone(this);
       healMissingGroupSealer(this);
+      healGroupSuiteSealer(this);
     };
 
     // We need the group and their parents to be completely downloaded to correctly handle the migrations
@@ -676,6 +755,13 @@ export class RawGroup<
       throw new Error("Agent should not be everyone");
     }
 
+    // Read from the account itself, since this node may not have loaded it.
+    const suite = this.crypto.sealingSuite;
+    const suiteSealer =
+      typeof account === "string" || suite === SEALING_SUITES.classic
+        ? undefined
+        : account.publishedSuiteSealer(suite);
+
     /**
      * WriteOnly members can only see their own changes.
      *
@@ -704,7 +790,7 @@ export class RawGroup<
         );
       }
 
-      this.internalCreateWriteOnlyKeyForMember(memberKey, agent);
+      this.internalCreateWriteOnlyKeyForMember(memberKey, agent, suiteSealer);
     } else {
       const currentReadKey = this.getCurrentReadKey();
 
@@ -725,6 +811,8 @@ export class RawGroup<
         agent,
         currentReadKey.id,
         currentReadKey.secret,
+        "existingKey",
+        suiteSealer,
       );
 
       for (const keyID of this.getWriteOnlyKeys()) {
@@ -735,7 +823,14 @@ export class RawGroup<
           continue;
         }
 
-        this.storeKeyRevelationForMember(memberKey, agent, keyID, secret);
+        this.storeKeyRevelationForMember(
+          memberKey,
+          agent,
+          keyID,
+          secret,
+          "existingKey",
+          suiteSealer,
+        );
       }
     }
   }
@@ -743,6 +838,7 @@ export class RawGroup<
   private internalCreateWriteOnlyKeyForMember(
     memberKey: RawAccountID | AgentID,
     agent: AgentID,
+    suiteSealer?: SuiteSealerID,
   ): KeyID {
     const writeKeyForNewMember = this.crypto.newRandomKeySecret();
 
@@ -753,6 +849,8 @@ export class RawGroup<
       agent,
       writeKeyForNewMember.id,
       writeKeyForNewMember.secret,
+      "existingKey",
+      suiteSealer,
     );
 
     // Reveal the new writeOnly key to Account members
@@ -782,6 +880,7 @@ export class RawGroup<
           otherMemberAgent,
           writeKeyForNewMember.id,
           writeKeyForNewMember.secret,
+          "existingKey",
         );
       }
     }
@@ -799,12 +898,79 @@ export class RawGroup<
     return writeKeyForNewMember.id;
   }
 
+  /**
+   * The public key a member published for a suite, or undefined for an account
+   * that hasn't published one. An account's own agent uses the account's key.
+   * An invite's agent uses the key published with the invite.
+   */
+  suiteSealerOf(
+    suite: NumberedSuite,
+    memberKey: RawAccountID | AgentID,
+  ): SuiteSealerID | undefined {
+    if (isAgentID(memberKey)) {
+      if (this.isAccountAgent(memberKey)) {
+        return this.get(`sealer_${suite}`);
+      }
+      const node = this.core.node;
+      return memberKey === this.crypto.getAgentID(node.agentSecret)
+        ? this.crypto.getSuiteSealerID(suite, node.agentSecret)
+        : this.get(`sealerFor_${suite}_${memberKey}`);
+    }
+
+    const account = this.core.node.getCoValue(memberKey);
+    if (!account.isAvailable()) {
+      return undefined;
+    }
+    return expectGroup(account.getCurrentContent()).get(`sealer_${suite}`);
+  }
+
+  private isAccount() {
+    const meta = this.core.verified.header.meta as { type?: string } | null;
+    return meta?.type === "account";
+  }
+
+  private isAccountAgent(agent: AgentID) {
+    const { ruleset } = this.core.verified.header;
+    return (
+      ruleset.type === "group" &&
+      ruleset.initialAdmin === agent &&
+      this.isAccount()
+    );
+  }
+
+  /**
+   * When the node writes a numbered suite, a key is sealed with it to a member
+   * who published a key for it, and the classic way to one who hasn't. Except a
+   * new read key: a member without a key for the suite gets no copy, so
+   * changing the key leaves it under no classic seal.
+   */
   private storeKeyRevelationForMember(
     memberKey: RawAccountID | AgentID,
     agent: AgentID,
     keyID: KeyID,
     secret: KeySecret,
+    kind: "newReadKey" | "existingKey",
+    suiteSealer?: SuiteSealerID,
   ) {
+    const suite = this.crypto.sealingSuite;
+    if (suite !== SEALING_SUITES.classic) {
+      if (
+        this.storeSuiteKeyRevelationForMember(
+          suite,
+          memberKey,
+          agent,
+          keyID,
+          secret,
+          suiteSealer,
+        )
+      ) {
+        return;
+      }
+      if (kind === "newReadKey") {
+        return;
+      }
+    }
+
     this.set(
       `${keyID}_for_${memberKey}`,
       this.crypto.seal({
@@ -816,6 +982,56 @@ export class RawGroup<
           tx: this.core.nextTransactionID(),
         },
       }),
+      "trusting",
+    );
+  }
+
+  private storeSuiteKeyRevelationForMember(
+    suite: NumberedSuite,
+    memberKey: RawAccountID | AgentID,
+    agent: AgentID,
+    keyID: KeyID,
+    secret: KeySecret,
+    suiteSealer = this.suiteSealerOf(suite, memberKey),
+  ): boolean {
+    if (!suiteSealer) {
+      return false;
+    }
+
+    let sealed: SuiteSealed<KeySecret>;
+    try {
+      sealed = this.crypto.sealWithSuite({
+        suite,
+        message: secret,
+        from: this.core.node.getCurrentAgent().currentSealerSecret(),
+        to: this.crypto.getAgentSealerID(agent),
+        toSuiteSealer: suiteSealer,
+        nOnceMaterial: {
+          in: this.id,
+          tx: this.core.nextTransactionID(),
+        },
+      });
+    } catch (e) {
+      logger.warn("Can't seal to a member's key for a suite", {
+        err: e,
+        suite,
+      });
+      return false;
+    }
+
+    this.set(`${keyID}_sealedFor_${suite}_${memberKey}`, sealed, "trusting");
+    return true;
+  }
+
+  /** @internal */
+  setGroupSuiteSealer(
+    suite: NumberedSuite,
+    readKeyID: KeyID,
+    readKeySecret: KeySecret,
+  ) {
+    this.set(
+      `groupSealer_${suite}`,
+      `${readKeyID}@${this.crypto.groupSuiteSealerFromReadKey(suite, readKeySecret).publicKey}`,
       "trusting",
     );
   }
@@ -945,6 +1161,38 @@ export class RawGroup<
         : currentAgentOrAccountID // current account ID
       : currentAgentOrAccountID; // current agent ID
 
+    for (const suite of NUMBERED_SUITES) {
+      const suiteKeyEdit = this.lastEditAt(
+        `${keyID}_sealedFor_${suite}_${lookupAccountOrAgentID}`,
+      );
+      if (!suiteKeyEdit?.value) {
+        continue;
+      }
+
+      const revealerAgent = core.node.resolveAccountAgent(
+        suiteKeyEdit.by,
+        "Expected to know revealer",
+      ).value;
+      if (!revealerAgent) {
+        continue;
+      }
+
+      const secret = this.crypto.unsealWithSuite(
+        suite,
+        suiteKeyEdit.value,
+        core.node.agentSecret, // being careful here to avoid recursion
+        this.crypto.getAgentSealerID(revealerAgent),
+        {
+          in: this.id,
+          tx: suiteKeyEdit.tx,
+        },
+      );
+
+      if (secret) {
+        return secret;
+      }
+    }
+
     const lastReadyKeyEdit = this.lastEditAt(
       `${keyID}_for_${lookupAccountOrAgentID}`,
     );
@@ -1044,7 +1292,9 @@ export class RawGroup<
 
       // Try to find revelation via parent group sealer (anonymous box)
       const parentContent = expectGroup(parentGroup.getCurrentContent());
-      const secret = this.tryDecryptWithGroupSealer(keyID, parentContent);
+      const secret =
+        this.tryDecryptWithGroupSuiteSealers(keyID, parentContent) ??
+        this.tryDecryptWithGroupSealer(keyID, parentContent);
       if (secret) {
         return secret;
       }
@@ -1095,6 +1345,69 @@ export class RawGroup<
       const secret = this.crypto.unsealForGroup(
         sealedKeyEdit.value as SealedForGroup<KeySecret>,
         sealerSecret,
+        {
+          in: this.id,
+          tx: sealedKeyEdit.tx,
+        },
+      );
+
+      if (secret) {
+        return secret;
+      }
+    }
+
+    return undefined;
+  }
+
+  private tryDecryptWithGroupSuiteSealers(
+    keyID: KeyID,
+    parentGroup: RawGroup,
+  ): KeySecret | undefined {
+    for (const suite of NUMBERED_SUITES) {
+      const secret = this.tryDecryptWithGroupSuiteSealer(
+        suite,
+        keyID,
+        parentGroup,
+      );
+      if (secret) {
+        return secret;
+      }
+    }
+    return undefined;
+  }
+
+  /** Like tryDecryptWithGroupSealer, for keys sealed to the parent's sealer for a suite. */
+  private tryDecryptWithGroupSuiteSealer(
+    suite: NumberedSuite,
+    keyID: KeyID,
+    parentGroup: RawGroup,
+  ): KeySecret | undefined {
+    const sealerEntries = parentGroup.ops[`groupSealer_${suite}`];
+    if (!sealerEntries) return undefined;
+
+    for (let i = sealerEntries.length - 1; i >= 0; i--) {
+      const sealerEntry = sealerEntries[i]!;
+      if (sealerEntry.change.op !== "set") continue;
+      const groupSuiteSealerValue = sealerEntry.change.value as
+        | string
+        | undefined;
+      if (!groupSuiteSealerValue) continue;
+
+      const suiteSealer = extractSuiteSealerID(groupSuiteSealerValue);
+      const sealedKeyEdit = this.lastEditAt(
+        `${keyID}_sealedFor_${suite}_${this.crypto.suiteSealerShortID(suiteSealer)}`,
+      );
+      if (!sealedKeyEdit?.value) continue;
+
+      const readKeyID = extractReadKeyID(groupSuiteSealerValue);
+      if (!readKeyID) continue;
+
+      const readKeySecret = parentGroup.getReadKey(readKeyID);
+      if (!readKeySecret) continue;
+
+      const secret = this.crypto.unsealForGroupWithSuite(
+        sealedKeyEdit.value,
+        this.crypto.groupSuiteSealerFromReadKey(suite, readKeySecret).seed,
         {
           in: this.id,
           tx: sealedKeyEdit.tx,
@@ -1185,6 +1498,7 @@ export class RawGroup<
         agent,
         newReadKey.id,
         newReadKey.secret,
+        "newReadKey",
       );
     }
 
@@ -1209,6 +1523,7 @@ export class RawGroup<
         agent,
         writeOnlyKey.id,
         writeOnlyKey.secret,
+        "existingKey",
       );
       this.set(`writeKeyFor_${writeOnlyMemberID}`, writeOnlyKey.id, "trusting");
 
@@ -1227,6 +1542,7 @@ export class RawGroup<
           agent,
           writeOnlyKey.id,
           writeOnlyKey.secret,
+          "existingKey",
         );
       }
 
@@ -1263,12 +1579,33 @@ export class RawGroup<
       "trusting",
     );
 
+    // A stale sealer for a suite would let anyone holding the old key read what
+    // non-members seal to the group.
+    for (const suite of NUMBERED_SUITES) {
+      if (
+        this.crypto.sealingSuite === suite ||
+        this.get(`groupSealer_${suite}`)
+      ) {
+        this.setGroupSuiteSealer(suite, newReadKey.id, newReadKey.secret);
+      }
+    }
+
     /**
      * The new read key needs to be revealed to the parent groups
      *
      * This way the members from the parent groups can still have access to this group
      */
     for (const parent of parentGroups) {
+      const parentSuiteSealer = this.suiteSealerToReach(parent);
+      if (parentSuiteSealer) {
+        this.storeKeyRevelationForGroupSuiteSealer(
+          parentSuiteSealer,
+          newReadKey.id,
+          newReadKey.secret,
+        );
+        continue;
+      }
+
       const { id: parentReadKeyID, secret: parentReadKeySecret } =
         parent.getCurrentReadKey();
 
@@ -1381,12 +1718,56 @@ export class RawGroup<
     );
   }
 
+  /**
+   * When the node writes a numbered suite, the parent's sealer for it when this
+   * account doesn't hold the parent's read key: it isn't a member, it is
+   * writeOnly there, or it hasn't been given the parent's new key yet.
+   */
+  private suiteSealerToReach(parent: RawGroup): GroupSuiteSealer | undefined {
+    const suite = this.crypto.sealingSuite;
+    if (suite === SEALING_SUITES.classic) {
+      return undefined;
+    }
+
+    const parentReadKeyID = parent.get("readKey");
+    if (
+      isAccountRole(parent.myRole()) &&
+      parentReadKeyID &&
+      parent.getReadKey(parentReadKeyID)
+    ) {
+      return undefined;
+    }
+
+    return currentGroupSuiteSealer(parent, suite);
+  }
+
   private revealReadKeyToParentGroup(
     parent: RawGroup,
     readKeyId: KeyID,
     readKeySecret: KeySecret,
     { revealAllWriteOnlyKeys }: { revealAllWriteOnlyKeys: boolean },
   ) {
+    const parentSuiteSealer = this.suiteSealerToReach(parent);
+    if (parentSuiteSealer) {
+      const keyIDs = revealAllWriteOnlyKeys
+        ? [readKeyId, ...this.getWriteOnlyKeys()]
+        : [readKeyId];
+      for (const keyID of keyIDs) {
+        const secret =
+          keyID === readKeyId ? readKeySecret : this.core.getReadKey(keyID);
+        if (!secret) {
+          logger.error("Can't find key " + keyID);
+          continue;
+        }
+        this.storeKeyRevelationForGroupSuiteSealer(
+          parentSuiteSealer,
+          keyID,
+          secret,
+        );
+      }
+      return;
+    }
+
     const parentGroupSealerValue = parent.get("groupSealer");
 
     // If we're not a member of the parent group, we need to use an alternative mechanism
@@ -1486,6 +1867,232 @@ export class RawGroup<
     );
   }
 
+  private storeKeyRevelationForGroupSuiteSealer(
+    { suite, sealerID }: GroupSuiteSealer,
+    childKeyID: KeyID,
+    childKeySecret: KeySecret,
+  ) {
+    this.set(
+      `${childKeyID}_sealedFor_${suite}_${this.crypto.suiteSealerShortID(sealerID)}`,
+      this.crypto.sealForGroupWithSuite({
+        suite,
+        message: childKeySecret,
+        to: sealerID,
+        nOnceMaterial: {
+          in: this.id,
+          tx: this.core.nextTransactionID(),
+        },
+      }),
+      "trusting",
+    );
+  }
+
+  /**
+   * True when the group has moved to the suite: no member's copy of the current
+   * read key is sealed the classic way or with an earlier suite, it is sealed
+   * to no parent's classic sealer, and each parent has moved too and holds it
+   * under its own current key. A group everyone can read has nothing to hide.
+   *
+   * It reads only record names, so it works without access to the keys.
+   */
+  isSealedTo(suite: NumberedSuite): boolean {
+    if (canRead(this, EVERYONE)) {
+      return true;
+    }
+
+    const parents = this.getParentGroups();
+    return (
+      parents.every((parent) => parent.isSealedTo(suite)) &&
+      !this.needsNewKeyToMoveTo(suite) &&
+      parents.every((parent) => this.isReadKeyHeldBy(parent, suite))
+    );
+  }
+
+  private isReadKeyHeldBy(parent: RawGroup, suite: NumberedSuite): boolean {
+    const readKeyID = this.get("readKey");
+    if (!readKeyID) {
+      return false;
+    }
+
+    const parentReadKeyID = parent.get("readKey");
+    if (parentReadKeyID && this.get(`${readKeyID}_for_${parentReadKeyID}`)) {
+      return true;
+    }
+
+    const parentSealer = currentGroupSuiteSealer(parent, suite);
+    return (
+      parentSealer !== undefined &&
+      this.get(
+        `${readKeyID}_sealedFor_${suite}_${this.crypto.suiteSealerShortID(parentSealer.sealerID)}`,
+      ) !== undefined
+    );
+  }
+
+  /**
+   * True when the current read key is sealed the classic way, with an earlier
+   * suite, or under a parent's old key, or isn't the one the group's sealer for
+   * the suite is for. Nothing is sealed to an account as a group, so it needs
+   * no such sealer. Seals of a later suite don't count either way: this build
+   * can't open them.
+   */
+  private needsNewKeyToMoveTo(suite: NumberedSuite): boolean {
+    const readKeyID = this.get("readKey");
+    if (
+      !readKeyID ||
+      (!this.isAccount() && suiteSealerReadKeyID(this, suite) !== readKeyID)
+    ) {
+      return true;
+    }
+
+    const safeParentKeys = new Set<string>();
+    for (const parent of this.getParentGroups()) {
+      const parentReadKeyID = parent.get("readKey");
+      if (parentReadKeyID) {
+        safeParentKeys.add(parentReadKeyID);
+      }
+      const parentSealer = currentGroupSuiteSealer(parent, suite);
+      if (parentSealer) {
+        safeParentKeys.add(
+          this.crypto.suiteSealerShortID(parentSealer.sealerID),
+        );
+      }
+    }
+
+    const prefix = `${readKeyID}_`;
+    for (const key of this.keys()) {
+      if (!key.startsWith(prefix)) {
+        continue;
+      }
+      if (isKeySealedForGroupField(key)) {
+        return true;
+      }
+      if (isKeyForAccountField(key) && !key.endsWith(`_for_${EVERYONE}`)) {
+        return true;
+      }
+      if (isKeyForKeyField(key)) {
+        if (!safeParentKeys.has(key.slice(`${readKeyID}_for_`.length))) {
+          return true;
+        }
+      }
+      const sealed = parseSuiteKeyRevelationField(key);
+      if (sealed && sealed.suite < suite) {
+        return true;
+      }
+      if (sealed?.suite === suite && isSuiteSealerShortID(sealed.recipient)) {
+        if (!safeParentKeys.has(sealed.recipient)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * When the node writes this suite, an admin or manager moves the group to it
+   * once every parent has moved: it changes the read key when the current
+   * one is sealed the classic way or with an earlier suite, then gives the
+   * current key and the write-only keys to each parent without the current key,
+   * and to each member with a key for the suite and no copy. Members without
+   * one don't hold the move back. They get their copy from a later call, after
+   * they publish one.
+   *
+   * Returns whether the group has moved. When the node writes another suite,
+   * it does nothing.
+   */
+  ensureSealedTo(suite: NumberedSuite): boolean {
+    if (this.crypto.sealingSuite !== suite) {
+      return false;
+    }
+    if (canRead(this, EVERYONE)) {
+      return true;
+    }
+
+    const myRole = this.myRole();
+    if (myRole !== "admin" && myRole !== "manager") {
+      return this.isSealedTo(suite);
+    }
+    if (!this.getParentGroups().every((parent) => parent.isSealedTo(suite))) {
+      return false;
+    }
+
+    try {
+      if (this.needsNewKeyToMoveTo(suite)) {
+        this.rotateReadKey();
+      }
+    } catch (e) {
+      if (e instanceof NoReadKeyAccessError) {
+        return false;
+      }
+      throw e;
+    }
+
+    this.giveKeysToParentsWithoutThem(suite);
+    this.giveKeysToMembersWithoutThem(suite);
+
+    return this.isSealedTo(suite);
+  }
+
+  private giveKeysToParentsWithoutThem(suite: NumberedSuite) {
+    const { id: readKeyID, secret: readKeySecret } = this.getCurrentReadKey();
+    if (!readKeySecret) {
+      return;
+    }
+
+    for (const parent of this.getParentGroups()) {
+      if (this.isReadKeyHeldBy(parent, suite)) {
+        continue;
+      }
+      const canReachParent =
+        this.suiteSealerToReach(parent) || parent.getCurrentReadKey().secret;
+      if (!canReachParent) {
+        continue;
+      }
+      this.revealReadKeyToParentGroup(parent, readKeyID, readKeySecret, {
+        revealAllWriteOnlyKeys: true,
+      });
+    }
+  }
+
+  private giveKeysToMembersWithoutThem(suite: NumberedSuite) {
+    const { id: readKeyID, secret: readKeySecret } = this.getCurrentReadKey();
+    if (!readKeySecret) {
+      return;
+    }
+
+    const writeOnlyKeys = this.getWriteOnlyKeys().flatMap((keyID) => {
+      const secret = this.core.getReadKey(keyID);
+      return secret ? [{ id: keyID, secret }] : [];
+    });
+
+    for (const memberKey of this.getMemberKeys()) {
+      if (!canRead(this, memberKey) || !this.suiteSealerOf(suite, memberKey)) {
+        continue;
+      }
+      const agent = this.core.node.resolveAccountAgent(memberKey).value;
+      if (!agent) {
+        continue;
+      }
+
+      const keys = [{ id: readKeyID, secret: readKeySecret }, ...writeOnlyKeys];
+      for (const key of keys) {
+        if (
+          this.get(`${key.id}_sealedFor_${suite}_${memberKey}`) ||
+          (key.id !== readKeyID && this.get(`${key.id}_for_${memberKey}`))
+        ) {
+          continue;
+        }
+        this.storeSuiteKeyRevelationForMember(
+          suite,
+          memberKey,
+          agent,
+          key.id,
+          key.secret,
+        );
+      }
+    }
+  }
+
   revokeExtend(parent: RawGroup) {
     if (this.myRole() !== "admin") {
       throw new Error(
@@ -1553,6 +2160,15 @@ export class RawGroup<
 
     const inviteSecret = this.crypto.agentSecretFromSecretSeed(secretSeed);
     const inviteID = this.crypto.getAgentID(inviteSecret);
+
+    const suite = this.crypto.sealingSuite;
+    if (suite !== SEALING_SUITES.classic) {
+      this.set(
+        `sealerFor_${suite}_${inviteID}`,
+        this.crypto.getSuiteSealerID(suite, inviteSecret),
+        "trusting",
+      );
+    }
 
     this.addMemberInternal(inviteID, `${role}Invite` as Role);
 
@@ -1798,6 +2414,20 @@ export function secretSeedFromInviteSecret(inviteSecret: InviteSecret) {
   }
 
   return base58.decode(inviteSecret.slice("inviteSecret_z".length));
+}
+
+type GroupSuiteSealer = { suite: NumberedSuite; sealerID: SuiteSealerID };
+
+/** The group's sealer for a suite, when it is for the group's current read key. */
+function currentGroupSuiteSealer(
+  group: RawGroup,
+  suite: NumberedSuite,
+): GroupSuiteSealer | undefined {
+  const value = group.get(`groupSealer_${suite}`);
+  if (!value || extractReadKeyID(value) !== group.get("readKey")) {
+    return undefined;
+  }
+  return { suite, sealerID: extractSuiteSealerID(value) };
 }
 
 const canRead = (

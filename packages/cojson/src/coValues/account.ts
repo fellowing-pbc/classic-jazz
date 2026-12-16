@@ -7,7 +7,9 @@ import {
   SealerSecret,
   SignerID,
   SignerSecret,
+  SuiteSealerID,
 } from "../crypto/crypto.js";
+import type { NumberedSuite } from "../crypto/sealingSuites.js";
 import { AgentID, isAgentID } from "../ids.js";
 import { JsonObject } from "../jsonValue.js";
 import { LocalNode } from "../localNode.js";
@@ -61,6 +63,10 @@ export class RawAccount<
     return initialAdmin;
   }
 
+  publishedSuiteSealer(suite: NumberedSuite): SuiteSealerID | undefined {
+    return this.get(`sealer_${suite}`);
+  }
+
   override createInvite(_: AccountRole): InviteSecret {
     throw new Error("Cannot create invite from an account");
   }
@@ -104,6 +110,7 @@ export interface ControlledAccountOrAgent {
   agentSecret: AgentSecret;
 
   currentAgentID: () => AgentID;
+  publishedSuiteSealer: (suite: NumberedSuite) => SuiteSealerID | undefined;
   currentSignerID: () => SignerID;
   currentSignerSecret: () => SignerSecret;
   currentSealerID: () => SealerID;
@@ -129,6 +136,10 @@ export class ControlledAccount implements ControlledAccountOrAgent {
   currentAgentID(): AgentID {
     const agentID = this.crypto.getAgentID(this.agentSecret);
     return agentID;
+  }
+
+  publishedSuiteSealer(suite: NumberedSuite) {
+    return this.account.publishedSuiteSealer(suite);
   }
 
   currentSignerID() {
@@ -164,6 +175,10 @@ export class ControlledAgent implements ControlledAccountOrAgent {
 
   currentAgentID() {
     return this.crypto.getAgentID(this.agentSecret);
+  }
+
+  publishedSuiteSealer() {
+    return undefined;
   }
 
   currentSignerID() {

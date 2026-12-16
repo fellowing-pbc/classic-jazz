@@ -291,6 +291,32 @@ export function shortHash(value: string): string;
 export function sign(message: Uint8Array | number[], secret: Uint8Array | number[]): string;
 
 /**
+ * WASM-exposed function for sealing a message to a member with a suite, from the sender's sealer key.
+ * Returns suite (1 byte) || the suite's own bytes. See cojson-core/FORMAT-V2.md.
+ */
+export function suiteSeal(suite: number, message: Uint8Array | number[], sender_secret: string, recipient_id: string, recipient_suite_public_key: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for sealing a message to a group's suite key, with no sender.
+ */
+export function suiteSealForGroup(suite: number, message: Uint8Array | number[], recipient_suite_public_key: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for a suite's public key for a 32-byte secret seed.
+ */
+export function suiteSealerPublicKey(suite: number, secret_seed: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for opening a seal made by `suiteSeal`.
+ */
+export function suiteUnseal(sealed_message: Uint8Array | number[], recipient_secret: string, recipient_suite_seed: Uint8Array | number[], sender_id: string, nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
+ * WASM-exposed function for opening a seal made by `suiteSealForGroup`.
+ */
+export function suiteUnsealForGroup(sealed_message: Uint8Array | number[], recipient_suite_seed: Uint8Array | number[], nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
  * WASM-exposed function for unsealing a message using X25519 + XSalsa20-Poly1305.
  * Provides authenticated decryption with perfect forward secrecy.
  * - `sealed_message`: The sealed bytes to decrypt
@@ -389,6 +415,11 @@ export interface InitOutput {
     readonly sessionmap_setStreamingKnownState: (a: number, b: number, c: number) => [number, number];
     readonly shortHash: (a: number, b: number) => [number, number];
     readonly sign: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly suiteSeal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
+    readonly suiteSealForGroup: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly suiteSealerPublicKey: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly suiteUnseal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly suiteUnsealForGroup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly unseal: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly unsealForGroup: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly verify: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];

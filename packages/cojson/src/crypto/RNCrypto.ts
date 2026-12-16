@@ -23,6 +23,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import type { NumberedSuite } from "./sealingSuites.js";
 import {
   blake3HashOnce,
   blake3HashOnceWithContext,
@@ -35,6 +36,11 @@ import {
   getSignerId,
   shortHash,
   sign,
+  suiteSeal,
+  suiteSealForGroup,
+  suiteSealerPublicKey,
+  suiteUnseal,
+  suiteUnsealForGroup,
   seal,
   sealForGroup,
   unseal,
@@ -95,6 +101,83 @@ export class RNCrypto extends CryptoProvider<Blake3State> {
 
   shortHash(value: JsonValue): ShortHash {
     return shortHash(stableStringify(value)) as ShortHash;
+  }
+
+  protected suiteSealerPublicKeyRaw(
+    suite: NumberedSuite,
+    secretSeed: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteSealerPublicKey(suite, toArrayBuffer(secretSeed)),
+    );
+  }
+
+  protected suiteSealRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteSeal(
+        suite,
+        toArrayBuffer(message),
+        senderSecret,
+        recipientID,
+        toArrayBuffer(recipientSuitePublicKey),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected suiteUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientSuiteSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteUnseal(
+        toArrayBuffer(sealed),
+        recipientSecret,
+        toArrayBuffer(recipientSuiteSeed),
+        senderID,
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected suiteSealForGroupRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteSealForGroup(
+        suite,
+        toArrayBuffer(message),
+        toArrayBuffer(recipientSuitePublicKey),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
+  }
+
+  protected suiteUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return new Uint8Array(
+      suiteUnsealForGroup(
+        toArrayBuffer(sealed),
+        toArrayBuffer(recipientSuiteSeed),
+        toArrayBuffer(nonceMaterial),
+      ),
+    );
   }
 
   seal<T extends JsonValue>({

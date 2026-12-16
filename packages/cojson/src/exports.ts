@@ -37,6 +37,7 @@ import {
   secretSeedLength,
   shortHashLength,
 } from "./crypto/crypto.js";
+import { SEALING_SUITES, type SealingSuite } from "./crypto/sealingSuites.js";
 import {
   getGroupDependentKey,
   getGroupDependentKeyList,
@@ -207,9 +208,11 @@ export {
   bytesToBase64url,
   hwrServerPeerSelector,
   isAccountRole,
+  SEALING_SUITES,
 };
 
 export type {
+  SealingSuite,
   Value,
   DisconnectedError,
   CoValueUniqueness,

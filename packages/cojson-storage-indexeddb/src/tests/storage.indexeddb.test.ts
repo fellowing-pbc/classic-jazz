@@ -637,10 +637,10 @@ test("should sync and load accounts from storage", async () => {
     ),
   ).toMatchInlineSnapshot(`
     [
-      "client -> CONTENT Account header: true new: After: 0 New: 3",
+      "client -> CONTENT Account header: true new: After: 0 New: 4",
       "client -> CONTENT ProfileGroup header: true new: After: 0 New: 6",
       "client -> CONTENT Profile header: true new: After: 0 New: 1",
-      "client -> CONTENT Account header: false new: After: 3 New: 1",
+      "client -> CONTENT Account header: false new: After: 4 New: 1",
     ]
   `);
 
@@ -669,7 +669,7 @@ test("should sync and load accounts from storage", async () => {
   ).toMatchInlineSnapshot(`
     [
       "client -> LOAD Account sessions: empty",
-      "storage -> CONTENT Account header: true new: After: 0 New: 4",
+      "storage -> CONTENT Account header: true new: After: 0 New: 5",
       "client -> LOAD Profile sessions: empty",
       "storage -> CONTENT ProfileGroup header: true new: After: 0 New: 6",
       "storage -> CONTENT Profile header: true new: After: 0 New: 1",

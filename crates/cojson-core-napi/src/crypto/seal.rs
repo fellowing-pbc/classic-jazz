@@ -1,4 +1,5 @@
 use cojson_core::crypto::seal as seal_crypto;
+use cojson_core::crypto::suite_seal as suite_seal_crypto;
 use napi::bindgen_prelude::Uint8Array;
 use napi_derive::napi;
 
@@ -77,4 +78,89 @@ pub fn unseal_for_group(
   seal_crypto::unseal_for_group(sealed_message, &recipient_secret, nonce_material)
     .map(|unsealed| unsealed.into())
     .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))
+}
+
+fn to_napi_error(e: cojson_core::crypto::error::CryptoError) -> napi::Error {
+  napi::Error::new(napi::Status::GenericFailure, e.to_string())
+}
+
+/// NAPI-exposed function for a suite's public key for a 32-byte secret seed.
+#[napi(js_name = "suiteSealerPublicKey")]
+pub fn suite_sealer_public_key(suite: u8, secret_seed: &[u8]) -> napi::Result<Uint8Array> {
+  suite_seal_crypto::suite_sealer_public_key(suite, secret_seed)
+    .map(|key| key.into())
+    .map_err(to_napi_error)
+}
+
+/// NAPI-exposed function for sealing a message to a member with a suite, from the sender's sealer key.
+/// Returns suite (1 byte) || the suite's own bytes. See cojson-core/FORMAT-V2.md.
+#[napi(js_name = "suiteSeal")]
+pub fn suite_seal(
+  suite: u8,
+  message: &[u8],
+  sender_secret: String,
+  recipient_id: String,
+  recipient_suite_public_key: &[u8],
+  nonce_material: &[u8],
+) -> napi::Result<Uint8Array> {
+  suite_seal_crypto::suite_seal(
+    suite,
+    message,
+    &sender_secret,
+    &recipient_id,
+    recipient_suite_public_key,
+    nonce_material,
+  )
+  .map(|sealed| sealed.into())
+  .map_err(to_napi_error)
+}
+
+/// NAPI-exposed function for opening a seal made by `suiteSeal`.
+#[napi(js_name = "suiteUnseal")]
+pub fn suite_unseal(
+  sealed_message: &[u8],
+  recipient_secret: String,
+  recipient_suite_seed: &[u8],
+  sender_id: String,
+  nonce_material: &[u8],
+) -> napi::Result<Uint8Array> {
+  suite_seal_crypto::suite_unseal(
+    sealed_message,
+    &recipient_secret,
+    recipient_suite_seed,
+    &sender_id,
+    nonce_material,
+  )
+  .map(|unsealed| unsealed.into())
+  .map_err(to_napi_error)
+}
+
+/// NAPI-exposed function for sealing a message to a group's suite key, with no sender.
+#[napi(js_name = "suiteSealForGroup")]
+pub fn suite_seal_for_group(
+  suite: u8,
+  message: &[u8],
+  recipient_suite_public_key: &[u8],
+  nonce_material: &[u8],
+) -> napi::Result<Uint8Array> {
+  suite_seal_crypto::suite_seal_for_group(
+    suite,
+    message,
+    recipient_suite_public_key,
+    nonce_material,
+  )
+  .map(|sealed| sealed.into())
+  .map_err(to_napi_error)
+}
+
+/// NAPI-exposed function for opening a seal made by `suiteSealForGroup`.
+#[napi(js_name = "suiteUnsealForGroup")]
+pub fn suite_unseal_for_group(
+  sealed_message: &[u8],
+  recipient_suite_seed: &[u8],
+  nonce_material: &[u8],
+) -> napi::Result<Uint8Array> {
+  suite_seal_crypto::suite_unseal_for_group(sealed_message, recipient_suite_seed, nonce_material)
+    .map(|unsealed| unsealed.into())
+    .map_err(to_napi_error)
 }

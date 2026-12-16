@@ -12,6 +12,7 @@ pub enum CryptoError {
     CipherError,
     InvalidPrefix(&'static str, &'static str),
     Base58Error(String),
+    UnknownSuite(u8),
 }
 
 impl From<CryptoError> for String {
@@ -42,6 +43,7 @@ impl fmt::Display for CryptoError {
                 write!(f, "Invalid {} format: must start with '{}'", field, prefix)
             }
             CryptoError::Base58Error(e) => write!(f, "Invalid base58: {}", e),
+            CryptoError::UnknownSuite(suite) => write!(f, "Unknown sealing suite {suite:#04x}"),
         }
     }
 }

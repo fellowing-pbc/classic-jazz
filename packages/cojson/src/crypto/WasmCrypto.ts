@@ -11,6 +11,11 @@ import {
   getSignerId,
   newEd25519SigningKey,
   newX25519PrivateKey,
+  suiteSeal,
+  suiteSealForGroup,
+  suiteSealerPublicKey,
+  suiteUnseal,
+  suiteUnsealForGroup,
   seal,
   sealForGroup,
   shortHash,
@@ -41,6 +46,7 @@ import {
   textDecoder,
   textEncoder,
 } from "./crypto.js";
+import type { NumberedSuite } from "./sealingSuites.js";
 import { isCloudflare, isEvalAllowed } from "../platformUtils.js";
 
 type Blake3State = Blake3Hasher;
@@ -180,6 +186,69 @@ export class WasmCrypto extends CryptoProvider<Blake3State> {
         textEncoder.encode(stableStringify(nOnceMaterial)),
       ),
     ) as Stringified<T>;
+  }
+
+  protected suiteSealerPublicKeyRaw(
+    suite: NumberedSuite,
+    secretSeed: Uint8Array,
+  ): Uint8Array {
+    return suiteSealerPublicKey(suite, secretSeed);
+  }
+
+  protected suiteSealRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return suiteSeal(
+      suite,
+      message,
+      senderSecret,
+      recipientID,
+      recipientSuitePublicKey,
+      nonceMaterial,
+    );
+  }
+
+  protected suiteUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientSuiteSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return suiteUnseal(
+      sealed,
+      recipientSecret,
+      recipientSuiteSeed,
+      senderID,
+      nonceMaterial,
+    );
+  }
+
+  protected suiteSealForGroupRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return suiteSealForGroup(
+      suite,
+      message,
+      recipientSuitePublicKey,
+      nonceMaterial,
+    );
+  }
+
+  protected suiteUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array {
+    return suiteUnsealForGroup(sealed, recipientSuiteSeed, nonceMaterial);
   }
 
   seal<T extends JsonValue>({

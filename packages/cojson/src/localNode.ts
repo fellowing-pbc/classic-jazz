@@ -33,6 +33,7 @@ import {
 } from "./coValues/group.js";
 import { CO_VALUE_LOADING_CONFIG } from "./config.js";
 import { AgentSecret, CryptoProvider } from "./crypto/crypto.js";
+import { NUMBERED_SUITES, SEALING_SUITES } from "./crypto/sealingSuites.js";
 import { AgentID, RawCoID, SessionID, isAgentID, isRawCoID } from "./ids.js";
 import { logger } from "./logger.js";
 import { StorageAPI } from "./storage/index.js";
@@ -342,19 +343,40 @@ export class LocalNode {
 
     rawAccount.set(accountAgentID, "admin", "trusting");
 
+    publishSuiteSealers(rawAccount, crypto, initialAgentSecret);
+
     const readKey = crypto.newRandomKeySecret();
+    const nOnceMaterial = {
+      in: rawAccount.id,
+      tx: rawAccount.core.nextTransactionID(),
+    };
 
-    const sealed = crypto.seal({
-      message: readKey.secret,
-      from: crypto.getAgentSealerSecret(initialAgentSecret),
-      to: crypto.getAgentSealerID(accountAgentID),
-      nOnceMaterial: {
-        in: rawAccount.id,
-        tx: rawAccount.core.nextTransactionID(),
-      },
-    });
-
-    rawAccount.set(`${readKey.id}_for_${accountAgentID}`, sealed, "trusting");
+    const suite = crypto.sealingSuite;
+    if (suite !== SEALING_SUITES.classic) {
+      rawAccount.set(
+        `${readKey.id}_sealedFor_${suite}_${accountAgentID}`,
+        crypto.sealWithSuite({
+          suite,
+          message: readKey.secret,
+          from: crypto.getAgentSealerSecret(initialAgentSecret),
+          to: crypto.getAgentSealerID(accountAgentID),
+          toSuiteSealer: crypto.getSuiteSealerID(suite, initialAgentSecret),
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    } else {
+      rawAccount.set(
+        `${readKey.id}_for_${accountAgentID}`,
+        crypto.seal({
+          message: readKey.secret,
+          from: crypto.getAgentSealerSecret(initialAgentSecret),
+          to: crypto.getAgentSealerID(accountAgentID),
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    }
 
     rawAccount.set("readKey", readKey.id, "trusting");
 
@@ -493,6 +515,11 @@ export class LocalNode {
         throw new Error(
           "Account secret does not match expected agent ID in account",
         );
+      }
+
+      publishSuiteSealers(account, crypto, accountSecret);
+      if (crypto.sealingSuite !== SEALING_SUITES.classic) {
+        account.ensureSealedTo(crypto.sealingSuite);
       }
 
       const profileID = account.get("profile");
@@ -919,20 +946,41 @@ export class LocalNode {
     group.set(account.id, "admin", "trusting");
 
     const readKey = this.crypto.newRandomKeySecret();
+    const nOnceMaterial = {
+      in: groupCoValue.id,
+      tx: groupCoValue.nextTransactionID(),
+    };
+    const suite = this.crypto.sealingSuite;
+    const suiteSealer =
+      suite !== SEALING_SUITES.classic
+        ? group.suiteSealerOf(suite, account.id)
+        : undefined;
 
-    group.set(
-      `${readKey.id}_for_${account.id}`,
-      this.crypto.seal({
-        message: readKey.secret,
-        from: account.currentSealerSecret(),
-        to: account.currentSealerID(),
-        nOnceMaterial: {
-          in: groupCoValue.id,
-          tx: groupCoValue.nextTransactionID(),
-        },
-      }),
-      "trusting",
-    );
+    if (suite !== SEALING_SUITES.classic && suiteSealer) {
+      group.set(
+        `${readKey.id}_sealedFor_${suite}_${account.id}`,
+        this.crypto.sealWithSuite({
+          suite,
+          message: readKey.secret,
+          from: account.currentSealerSecret(),
+          to: account.currentSealerID(),
+          toSuiteSealer: suiteSealer,
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    } else {
+      group.set(
+        `${readKey.id}_for_${account.id}`,
+        this.crypto.seal({
+          message: readKey.secret,
+          from: account.currentSealerSecret(),
+          to: account.currentSealerID(),
+          nOnceMaterial,
+        }),
+        "trusting",
+      );
+    }
 
     group.set("readKey", readKey.id, "trusting");
 
@@ -944,6 +992,9 @@ export class LocalNode {
       formatGroupSealerValue(readKey.id, groupSealer.publicKey),
       "trusting",
     );
+    if (suite !== SEALING_SUITES.classic) {
+      group.setGroupSuiteSealer(suite, readKey.id, readKey.secret);
+    }
 
     return group;
   }
@@ -1027,3 +1078,24 @@ export type ResolveAccountAgentError =
   | LoadCoValueCoreError
   | AccountUnavailableFromAllPeersError
   | UnexpectedlyNotAccountError;
+
+/**
+ * Publishes the account's public key for each suite this build knows. An
+ * account from before a suite gets its key the first time it loads on a build
+ * that has it.
+ */
+function publishSuiteSealers(
+  account: RawGroup,
+  crypto: CryptoProvider,
+  agentSecret: AgentSecret,
+) {
+  for (const suite of NUMBERED_SUITES) {
+    if (!account.get(`sealer_${suite}`)) {
+      account.set(
+        `sealer_${suite}`,
+        crypto.getSuiteSealerID(suite, agentSecret),
+        "trusting",
+      );
+    }
+  }
+}

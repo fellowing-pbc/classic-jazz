@@ -468,6 +468,9 @@ describe("HistoryView", async () => {
 
       const history = [
         expect.stringContaining(' has been set to "admin"'),
+        expect.stringContaining(
+          'Property "sealer_1" has been set to "suiteSealer_U',
+        ),
         expect.stringContaining(" has been revealed to "),
         expect.stringContaining('Property "readKey" has been set to '),
         `Property "profile" has been set to "${account.profile!.$jazz.id}"`,

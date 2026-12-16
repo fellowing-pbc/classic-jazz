@@ -12,6 +12,11 @@ import {
 } from "./coValues/group.js";
 import { KeyID, SealerID } from "./crypto/crypto.js";
 import {
+  isInviteSuiteSealerField,
+  isSuiteSealerField,
+  parseSuiteKeyRevelationField,
+} from "./crypto/sealingSuites.js";
+import {
   AgentID,
   ParentGroupReference,
   RawCoID,
@@ -305,6 +310,18 @@ function determineValidTransactionsForGroup(
 
       transaction.markValid();
       continue;
+    } else if (
+      isSuiteSealerField(change.key) ||
+      isInviteSuiteSealerField(change.key)
+    ) {
+      // An account is its own admin, so this covers an account publishing its key.
+      if (!canAdmin(transactorRole)) {
+        transaction.markInvalid("Only admins can set a suite's sealers");
+        continue;
+      }
+
+      transaction.markValid();
+      continue;
     } else if (change.key === "profile") {
       if (!canAdmin(transactorRole)) {
         transaction.markInvalid("Only admins can set profile");
@@ -324,7 +341,8 @@ function determineValidTransactionsForGroup(
     } else if (
       isKeyForKeyField(change.key) ||
       isKeyForAccountField(change.key) ||
-      isKeySealedForGroupField(change.key)
+      isKeySealedForGroupField(change.key) ||
+      parseSuiteKeyRevelationField(change.key)
     ) {
       if (
         transactorRole !== "admin" &&
@@ -621,18 +639,11 @@ function isChildExtension(key: string): key is `child_${CoID<RawGroup>}` {
 }
 
 function isOwnWriteKeyRevelation(
-  key: `${KeyID}_for_${string}` | `${KeyID}_sealedFor_${SealerID}`,
+  key: string,
   memberKey: RawAccountID | AgentID,
   writeOnlyKeys: Record<RawAccountID | AgentID, KeyID>,
-): key is
-  | `${KeyID}_for_${RawAccountID | AgentID}`
-  | `${KeyID}_sealedFor_${SealerID}` {
-  let i = key.indexOf("_for_");
-  if (i === -1) {
-    i = key.indexOf("_sealedFor_");
-  }
-
-  const keyID = key.slice(0, i);
+): boolean {
+  const keyID = /^key_z[^_]+/.exec(key)?.[0];
 
   if (!keyID) {
     return false;

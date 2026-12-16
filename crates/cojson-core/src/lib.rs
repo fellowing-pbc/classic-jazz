@@ -28,6 +28,7 @@ pub mod crypto {
     pub mod encrypt;
     pub mod seal;
     pub mod signature;
+    pub mod suite_seal;
     pub mod x25519;
     pub mod xsalsa20;
 

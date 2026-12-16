@@ -7,10 +7,16 @@ import {
   ActiveSessionID,
   DeleteSessionID,
 } from "../ids.js";
+import { base64URLtoBytes, bytesToBase64url } from "../base64url.js";
 import { Stringified, parseJSON, stableStringify } from "../jsonStringify.js";
 import { JsonValue } from "../jsonValue.js";
 import { logger } from "../logger.js";
 import { Transaction } from "../coValueCore/verifiedState.js";
+import {
+  type NumberedSuite,
+  SEALING_SUITES,
+  type SealingSuite,
+} from "./sealingSuites.js";
 
 function randomBytes(bytesLength = 32): Uint8Array {
   return crypto.getRandomValues(new Uint8Array(bytesLength));
@@ -27,6 +33,27 @@ export type Sealed<T> = `sealed_U${string}` & { __type: T };
 export type SealedForGroup<T> = `sealedForGroup_U${string}` & { __type: T };
 
 export type AgentSecret = `${SealerSecret}/${SignerSecret}`;
+
+// Seals made with a numbered suite. Format: crates/cojson-core/FORMAT-V2.md.
+// The record that holds a value names its suite.
+// The full public key, where a record's value carries it.
+export type SuiteSealerID = `suiteSealer_U${string}`;
+// The first 16 bytes of the key's BLAKE3 hash, where a record's name carries it.
+export type SuiteSealerShortID = `suiteSealer_z${string}`;
+// Sealed to a member, from the sender's sealer key.
+export type SuiteSealed<T> = `suiteSealed_U${string}` & { __type: T };
+// Sealed to a group's suite key, with no sender.
+export type SuiteSealedForGroup<T> = `suiteSealedForGroup_U${string}` & {
+  __type: T;
+};
+
+// Part of each suite's frozen key derivation, see FORMAT-V2.md, Keys.
+const SUITE_SEED_CONTEXTS: Record<
+  NumberedSuite,
+  { agent: string; group: string }
+> = {
+  [SEALING_SUITES.xWing]: { agent: "hybridSealer", group: "groupHybridSealer" },
+};
 
 export const textEncoder = new TextEncoder();
 export const textDecoder = new TextDecoder();
@@ -207,6 +234,215 @@ export abstract class CryptoProvider<Blake3State = any> {
     nOnceMaterial: { in: RawCoID; tx: TransactionID },
   ): T | undefined;
 
+  /**
+   * The suite this provider writes. It reads every suite whatever this is.
+   * A numbered suite seals with it to every recipient that published a key
+   * for it.
+   */
+  sealingSuite: SealingSuite = SEALING_SUITES.classic;
+
+  protected abstract suiteSealerPublicKeyRaw(
+    suite: NumberedSuite,
+    secretSeed: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract suiteSealRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    senderSecret: SealerSecret,
+    recipientID: SealerID,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract suiteUnsealRaw(
+    sealed: Uint8Array,
+    recipientSecret: SealerSecret,
+    recipientSuiteSeed: Uint8Array,
+    senderID: SealerID,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract suiteSealForGroupRaw(
+    suite: NumberedSuite,
+    message: Uint8Array,
+    recipientSuitePublicKey: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  protected abstract suiteUnsealForGroupRaw(
+    sealed: Uint8Array,
+    recipientSuiteSeed: Uint8Array,
+    nonceMaterial: Uint8Array,
+  ): Uint8Array;
+
+  /**
+   * A suite's seed comes from the signer and sealer secrets, so an account
+   * needs nothing new stored or backed up. Breaking X25519 or Ed25519 reveals neither input:
+   * a signer secret is a seed that the public signer key is a hash away from.
+   */
+  suiteSecretSeed(suite: NumberedSuite, agentSecret: AgentSecret): Uint8Array {
+    const signerSecret = this.getAgentSignerSecret(agentSecret);
+    const sealerSecret = this.getAgentSealerSecret(agentSecret);
+    const signerBytes = base58.decode(
+      signerSecret.substring("signerSecret_z".length),
+    );
+    const sealerBytes = base58.decode(
+      sealerSecret.substring("sealerSecret_z".length),
+    );
+    const input = new Uint8Array(signerBytes.length + sealerBytes.length);
+    input.set(signerBytes);
+    input.set(sealerBytes, signerBytes.length);
+    return this.blake3HashOnceWithContext(input, {
+      context: textEncoder.encode(SUITE_SEED_CONTEXTS[suite].agent),
+    });
+  }
+
+  suiteSealerIdCache = new Map<
+    `${NumberedSuite}:${AgentSecret}`,
+    SuiteSealerID
+  >();
+  getSuiteSealerID(
+    suite: NumberedSuite,
+    agentSecret: AgentSecret,
+  ): SuiteSealerID {
+    const cacheKey = `${suite}:${agentSecret}` as const;
+    let id = this.suiteSealerIdCache.get(cacheKey);
+    if (!id) {
+      id = suiteSealerIDFromBytes(
+        this.suiteSealerPublicKeyRaw(
+          suite,
+          this.suiteSecretSeed(suite, agentSecret),
+        ),
+      );
+      this.suiteSealerIdCache.set(cacheKey, id);
+    }
+    return id;
+  }
+
+  suiteSealerShortID(id: SuiteSealerID): SuiteSealerShortID {
+    return `suiteSealer_z${base58.encode(
+      this.blake3HashOnce(suiteSealerBytes(id)).slice(0, 16),
+    )}`;
+  }
+
+  // Derived from the read key itself, never from the group's X25519 secret,
+  // which anyone who breaks X25519 can recover from the group's sealer ID.
+  groupSuiteSealerFromReadKey(
+    suite: NumberedSuite,
+    readKeySecret: KeySecret,
+  ): {
+    publicKey: SuiteSealerID;
+    seed: Uint8Array;
+  } {
+    const seed = this.blake3HashOnceWithContext(
+      textEncoder.encode(readKeySecret),
+      { context: textEncoder.encode(SUITE_SEED_CONTEXTS[suite].group) },
+    );
+    return {
+      seed,
+      publicKey: suiteSealerIDFromBytes(
+        this.suiteSealerPublicKeyRaw(suite, seed),
+      ),
+    };
+  }
+
+  sealWithSuite<T extends JsonValue>({
+    suite,
+    message,
+    from,
+    to,
+    toSuiteSealer,
+    nOnceMaterial,
+  }: {
+    suite: NumberedSuite;
+    message: T;
+    from: SealerSecret;
+    to: SealerID;
+    toSuiteSealer: SuiteSealerID;
+    nOnceMaterial: { in: RawCoID; tx: TransactionID };
+  }): SuiteSealed<T> {
+    return `suiteSealed_U${bytesToBase64url(
+      this.suiteSealRaw(
+        suite,
+        textEncoder.encode(stableStringify(message)),
+        from,
+        to,
+        suiteSealerBytes(toSuiteSealer),
+        textEncoder.encode(stableStringify(nOnceMaterial)),
+      ),
+    )}` as SuiteSealed<T>;
+  }
+
+  unsealWithSuite<T extends JsonValue>(
+    suite: NumberedSuite,
+    sealed: SuiteSealed<T>,
+    recipient: AgentSecret,
+    from: SealerID,
+    nOnceMaterial: { in: RawCoID; tx: TransactionID },
+  ): T | undefined {
+    try {
+      return JSON.parse(
+        textDecoder.decode(
+          this.suiteUnsealRaw(
+            base64URLtoBytes(sealed.substring("suiteSealed_U".length)),
+            this.getAgentSealerSecret(recipient),
+            this.suiteSecretSeed(suite, recipient),
+            from,
+            textEncoder.encode(stableStringify(nOnceMaterial)),
+          ),
+        ),
+      ) as T;
+    } catch (e) {
+      logger.error("Failed to decrypt/parse suite sealed message", { err: e });
+      return undefined;
+    }
+  }
+
+  sealForGroupWithSuite<T extends JsonValue>({
+    suite,
+    message,
+    to,
+    nOnceMaterial,
+  }: {
+    suite: NumberedSuite;
+    message: T;
+    to: SuiteSealerID;
+    nOnceMaterial: { in: RawCoID; tx: TransactionID };
+  }): SuiteSealedForGroup<T> {
+    return `suiteSealedForGroup_U${bytesToBase64url(
+      this.suiteSealForGroupRaw(
+        suite,
+        textEncoder.encode(stableStringify(message)),
+        suiteSealerBytes(to),
+        textEncoder.encode(stableStringify(nOnceMaterial)),
+      ),
+    )}` as SuiteSealedForGroup<T>;
+  }
+
+  unsealForGroupWithSuite<T extends JsonValue>(
+    sealed: SuiteSealedForGroup<T>,
+    groupSuiteSeed: Uint8Array,
+    nOnceMaterial: { in: RawCoID; tx: TransactionID },
+  ): T | undefined {
+    try {
+      return JSON.parse(
+        textDecoder.decode(
+          this.suiteUnsealForGroupRaw(
+            base64URLtoBytes(sealed.substring("suiteSealedForGroup_U".length)),
+            groupSuiteSeed,
+            textEncoder.encode(stableStringify(nOnceMaterial)),
+          ),
+        ),
+      ) as T;
+    } catch (e) {
+      logger.error("Failed to decrypt/parse suite sealed for group message", {
+        err: e,
+      });
+      return undefined;
+    }
+  }
+
   // Derive group sealer deterministically from read key
   // This ensures concurrent migrations by different admins produce the same result
   groupSealerFromReadKey(readKeySecret: KeySecret): {
@@ -297,6 +533,14 @@ export abstract class CryptoProvider<Blake3State = any> {
     maxTxSize?: number,
     skipVerify?: boolean,
   ): SessionMapImpl;
+}
+
+function suiteSealerIDFromBytes(publicKey: Uint8Array): SuiteSealerID {
+  return `suiteSealer_U${bytesToBase64url(publicKey)}`;
+}
+
+function suiteSealerBytes(id: SuiteSealerID): Uint8Array {
+  return base64URLtoBytes(id.substring("suiteSealer_U".length));
 }
 
 export type Hash = `hash_z${string}`;
