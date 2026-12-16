@@ -129,6 +129,13 @@ export function blake3HashOnceWithContext(data: Uint8Array | number[], context: 
 export function decrypt(ciphertext: Uint8Array | number[], key_secret: string, nonce_material: Uint8Array | number[]): Uint8Array;
 
 /**
+ * WASM-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+ * Takes the same arguments as `decrypt`, and throws when the ciphertext was changed or
+ * comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+ */
+export function decryptCipher1(ciphertext: Uint8Array | number[], key_secret: string, nonce_material: Uint8Array | number[]): Uint8Array;
+
+/**
  * WASM-exposed function for XSalsa20 decryption without authentication.
  * - `key`: 32-byte key for decryption (must match encryption key)
  * - `nonce_material`: Raw bytes used to generate a 24-byte nonce (must match encryption)
@@ -374,6 +381,7 @@ export interface InitOutput {
     readonly blake3hasher_new: () => number;
     readonly blake3hasher_update: (a: number, b: number, c: number) => void;
     readonly decrypt: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly decryptCipher1: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly decryptXsalsa20: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly ed25519Sign: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly ed25519SignatureFromBytes: (a: number, b: number) => [number, number, number, number];

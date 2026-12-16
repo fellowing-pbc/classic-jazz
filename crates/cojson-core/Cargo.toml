@@ -12,6 +12,7 @@ bs58 = "0.5.1"
 base64 = "0.23.1"
 thiserror = "2.0"
 blake3 = "1.8.2"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
 crypto_secretbox = { version = "0.1.1", features = ["getrandom"] }
 salsa20 = "0.10.2"
 rand = "0.8"

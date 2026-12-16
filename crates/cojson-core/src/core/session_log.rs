@@ -1,6 +1,7 @@
 use crate::core::config::MAX_TX_SIZE_BYTES;
 use crate::core::keys::{decode_z, CoID, KeyID, KeySecret, Signature, SignerID, SignerSecret};
 use crate::core::{CoJsonCoreError, CryptoCache, NonceGenerator};
+use crate::crypto::xchacha20poly1305::decrypt_xchacha20_poly1305;
 use base64::{engine::general_purpose::URL_SAFE, Engine as _};
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use salsa20::{
@@ -10,6 +11,27 @@ use salsa20::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value as JsonValue};
 use std::collections::HashMap;
+
+/// How a private transaction's content is encrypted. Its prefix says which.
+enum ContentCipher {
+    XSalsa20,
+    XChaCha20Poly1305,
+}
+
+fn split_cipher_prefix(encrypted: &str) -> Result<(ContentCipher, &str), CoJsonCoreError> {
+    if let Some(encoded) = encrypted.strip_prefix("encrypted_U") {
+        Ok((ContentCipher::XSalsa20, encoded))
+    } else if let Some(encoded) = encrypted.strip_prefix("encrypted_1_U") {
+        Ok((ContentCipher::XChaCha20Poly1305, encoded))
+    } else {
+        Err(CoJsonCoreError::InvalidEncryptedPrefix)
+    }
+}
+
+// Under XChaCha20-Poly1305, a transaction's changes and meta each get their own
+// nonce. Sharing one would give away both and let anyone forge more.
+const CHANGES_LABEL: &str = "";
+const META_LABEL: &str = "/meta";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct SessionID(pub String);
@@ -400,28 +422,13 @@ impl SessionLogInternal {
         let tx: Transaction = serde_json::from_str(tx_json)?;
 
         match tx {
-            Transaction::Private(private_tx) => {
-                // For private transactions, decrypt the encrypted_changes field.
-                let nonce = self.nonce_generator.get_nonce(tx_index);
-
-                let encrypted_val = private_tx.encrypted_changes.value;
-                let prefix = "encrypted_U";
-                if !encrypted_val.starts_with(prefix) {
-                    return Err(CoJsonCoreError::InvalidEncryptedPrefix);
-                }
-
-                // Decode the base64-encoded ciphertext.
-                let ciphertext_b64 = &encrypted_val[prefix.len()..];
-                let mut ciphertext = URL_SAFE.decode(ciphertext_b64)?;
-
-                // Decrypt using XSalsa20.
-                let key = self.crypto_cache.get_xsalsa20_key(&key_secret)?;
-
-                let mut cipher = XSalsa20::new(&key, &nonce.into());
-                cipher.apply_keystream(&mut ciphertext);
-
-                Ok(String::from_utf8(ciphertext)?)
-            }
+            Transaction::Private(private_tx) => self.decrypt_content(
+                &private_tx.encrypted_changes,
+                CHANGES_LABEL,
+                &private_tx.key_used,
+                tx_index,
+                &key_secret,
+            ),
             // For trusting transactions, just return the plain changes.
             Transaction::Trusting(trusting_tx) => Ok(trusting_tx.changes),
         }
@@ -442,34 +449,57 @@ impl SessionLogInternal {
         let tx: Transaction = serde_json::from_str(tx_json)?;
 
         match tx {
-            Transaction::Private(private_tx) => {
-                // If meta is present, decrypt it.
-                if let Some(encrypted_meta) = private_tx.meta {
-                    let nonce = self.nonce_generator.get_nonce(tx_index);
-
-                    let encrypted_val = encrypted_meta.value;
-                    let prefix = "encrypted_U";
-                    if !encrypted_val.starts_with(prefix) {
-                        return Err(CoJsonCoreError::InvalidEncryptedPrefix);
-                    }
-
-                    // Decode the base64-encoded ciphertext.
-                    let ciphertext_b64 = &encrypted_val[prefix.len()..];
-                    let mut ciphertext = URL_SAFE.decode(ciphertext_b64)?;
-
-                    // Decrypt using XSalsa20.
-                    let key: Key<XSalsa20> = self.crypto_cache.get_xsalsa20_key(&key_secret)?;
-                    let mut cipher = XSalsa20::new(&key, &nonce.into());
-                    cipher.apply_keystream(&mut ciphertext);
-
-                    Ok(Some(String::from_utf8(ciphertext)?))
-                } else {
-                    Ok(None)
-                }
-            }
+            Transaction::Private(private_tx) => private_tx
+                .meta
+                .map(|meta| {
+                    self.decrypt_content(
+                        &meta,
+                        META_LABEL,
+                        &private_tx.key_used,
+                        tx_index,
+                        &key_secret,
+                    )
+                })
+                .transpose(),
             // For trusting transactions, just return the plain meta field.
             Transaction::Trusting(trusting_tx) => Ok(trusting_tx.meta),
         }
+    }
+
+    /// Decrypt a private transaction's changes or meta.
+    /// See FORMAT-V2.md, Content encryption.
+    fn decrypt_content(
+        &self,
+        encrypted: &Encrypted<JsonValue>,
+        label: &str,
+        key_used: &KeyID,
+        tx_index: u32,
+        key_secret: &KeySecret,
+    ) -> Result<String, CoJsonCoreError> {
+        let (cipher, encoded) = split_cipher_prefix(&encrypted.value)?;
+        let ciphertext = URL_SAFE.decode(encoded)?;
+        let key = self.crypto_cache.get_xsalsa20_key(key_secret)?;
+
+        let plaintext = match cipher {
+            ContentCipher::XSalsa20 => {
+                let mut content = ciphertext;
+                let nonce = self.nonce_generator.get_nonce(tx_index);
+                XSalsa20::new(&key, &nonce.into()).apply_keystream(&mut content);
+                content
+            }
+            ContentCipher::XChaCha20Poly1305 => {
+                let material = self.nonce_generator.get_nonce_material(tx_index);
+                let nonce = self
+                    .nonce_generator
+                    .generate_nonce(format!("{material}{label}").as_bytes());
+                let additional_data = format!("{material}{}{label}", key_used.0);
+                decrypt_xchacha20_poly1305(&key, &nonce, additional_data.as_bytes(), &ciphertext)
+                    .map_err(|_| CoJsonCoreError::ContentAuthentication)?
+                    .into_vec()
+            }
+        };
+
+        Ok(String::from_utf8(plaintext)?)
     }
 
     // === NEW methods for SessionMapImpl support ===

@@ -198,6 +198,12 @@ interface NativeModuleInterface {
     nonceMaterial: Uint8Array,
     uniffi_out_err: UniffiRustCallStatus
   ): Uint8Array;
+  ubrn_uniffi_cojson_core_rn_fn_func_decrypt_cipher_1(
+    ciphertext: Uint8Array,
+    keySecret: Uint8Array,
+    nonceMaterial: Uint8Array,
+    uniffi_out_err: UniffiRustCallStatus
+  ): Uint8Array;
   ubrn_uniffi_cojson_core_rn_fn_func_decrypt_xsalsa20(
     key: Uint8Array,
     nonceMaterial: Uint8Array,
@@ -361,6 +367,7 @@ interface NativeModuleInterface {
   ubrn_uniffi_cojson_core_rn_checksum_func_bytes_to_base64(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_bytes_to_base64url(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_decrypt(): number;
+  ubrn_uniffi_cojson_core_rn_checksum_func_decrypt_cipher_1(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_decrypt_xsalsa20(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_ed25519_sign(): number;
   ubrn_uniffi_cojson_core_rn_checksum_func_ed25519_signature_from_bytes(): number;

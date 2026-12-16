@@ -97,6 +97,13 @@ export declare function blake3HashOnceWithContext(data: Uint8Array, context: Uin
 export declare function decrypt(ciphertext: Uint8Array, keySecret: string, nonceMaterial: Uint8Array): Uint8Array
 
 /**
+ * NAPI-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+ * Takes the same arguments as `decrypt`, and throws when the ciphertext was changed or
+ * comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+ */
+export declare function decryptCipher1(ciphertext: Uint8Array, keySecret: string, nonceMaterial: Uint8Array): Uint8Array
+
+/**
  * NAPI-exposed function for XSalsa20 decryption without authentication.
  * - `key`: 32-byte key for decryption (must match encryption key)
  * - `nonce_material`: Raw bytes used to generate a 24-byte nonce (must match encryption)

@@ -30,6 +30,7 @@ pub mod crypto {
     pub mod signature;
     pub mod suite_seal;
     pub mod x25519;
+    pub mod xchacha20poly1305;
     pub mod xsalsa20;
 
     pub use ed25519::*;
@@ -37,6 +38,7 @@ pub mod crypto {
     pub use seal::*;
     pub use signature::*;
     pub use x25519::*;
+    pub use xchacha20poly1305::*;
     pub use xsalsa20::*;
     pub mod error;
     pub use error::*;

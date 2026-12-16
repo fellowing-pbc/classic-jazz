@@ -33,3 +33,17 @@ pub fn decrypt(
     .map(|decrypted| decrypted.into())
     .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))
 }
+
+/// NAPI-exposed function for opening content cipher 1, XChaCha20-Poly1305.
+/// Takes the same arguments as `decrypt`, and throws when the ciphertext was changed or
+/// comes from somewhere else. See cojson-core/FORMAT-V2.md, Content encryption.
+#[napi(js_name = "decryptCipher1")]
+pub fn decrypt_cipher_1(
+  ciphertext: &[u8],
+  key_secret: String,
+  nonce_material: &[u8],
+) -> napi::Result<Uint8Array> {
+  encrypt_crypto::decrypt_cipher_1(ciphertext, &key_secret, nonce_material)
+    .map(|decrypted| decrypted.into())
+    .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))
+}
