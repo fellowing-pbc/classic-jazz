@@ -1,7 +1,14 @@
-import { commands } from "vitest/browser";
-import { AuthSecretStorage, FileStream, Group, co, z } from "jazz-tools";
-import { assert, afterAll, afterEach, describe, expect, test } from "vitest";
-import { createAccountContext, startSyncServer } from "./testUtils";
+import {
+  AuthSecretStorage,
+  FileStream,
+  Group,
+  assertLoaded,
+  co,
+  z,
+} from "jazz-tools";
+import { afterEach, describe, expect, test } from "vitest";
+import { startSyncServer } from "./syncServer.js";
+import { createAccountContext } from "./testUtils.js";
 
 const TestMAP = co.map({
   value: z.string(),
@@ -18,11 +25,7 @@ const CustomAccount = co
     }
   });
 
-afterAll(async () => {
-  await commands.cleanup();
-});
-
-describe("Browser sync on unstable connection", () => {
+describe("Sync on unstable connection", () => {
   afterEach(async () => {
     await new AuthSecretStorage().clear();
   });
@@ -33,7 +36,6 @@ describe("Browser sync on unstable connection", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
@@ -47,11 +49,11 @@ describe("Browser sync on unstable connection", () => {
       group,
     );
 
-    await syncServer.disconnectAllClients();
+    syncServer.disconnectAllClients();
 
     const file = await promise;
 
-    await syncServer.disconnectAllClients();
+    syncServer.disconnectAllClients();
 
     await file.$jazz.waitForSync();
 
@@ -62,13 +64,12 @@ describe("Browser sync on unstable connection", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
     const promise2 = FileStream.loadAsBlob(file.$jazz.id);
 
-    await syncServer.disconnectAllClients();
+    syncServer.disconnectAllClients();
 
     const fileOnSecondAccount = await promise2;
 
@@ -81,20 +82,19 @@ describe("Browser sync on unstable connection", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
     const group = Group.create();
     group.addMember("everyone", "reader");
 
-    await syncServer.setOnline(false);
+    syncServer.setOnline(false);
 
     const map = TestMAP.create({ value: "initial" }, { owner: group });
 
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    await syncServer.setOnline(true);
+    syncServer.setOnline(true);
 
     await map.$jazz.waitForSync();
 
@@ -102,31 +102,23 @@ describe("Browser sync on unstable connection", () => {
 
     await new AuthSecretStorage().clear();
 
-    await new Promise((resolve) => {
-      const req = indexedDB.deleteDatabase("jazz-storage");
-      req.onsuccess = function () {
-        resolve(undefined);
-      };
-    });
-
     await createAccountContext({
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
-    await syncServer.setOnline(false);
+    syncServer.setOnline(false);
 
     const promise = TestMAP.load(map.$jazz.id);
 
     await new Promise((resolve) => setTimeout(resolve, 10));
-    await syncServer.setOnline(true);
+    syncServer.setOnline(true);
 
     const mapOnSecondAccount = await promise;
 
-    assert(mapOnSecondAccount);
+    assertLoaded(mapOnSecondAccount);
 
     expect(mapOnSecondAccount.value).toBe("initial");
   });
@@ -137,7 +129,6 @@ describe("Browser sync on unstable connection", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "shared-database",
       AccountSchema: CustomAccount,
     });
@@ -164,7 +155,6 @@ describe("Browser sync on unstable connection", () => {
       sync: {
         peer: anotherSyncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "shared-database",
       AccountSchema: CustomAccount,
     });

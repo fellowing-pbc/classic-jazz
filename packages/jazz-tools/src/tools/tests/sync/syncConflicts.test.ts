@@ -1,27 +1,23 @@
-import { commands } from "vitest/browser";
-import { AuthSecretStorage, co, z } from "jazz-tools";
-import { assert, afterAll, afterEach, describe, expect, test } from "vitest";
-import { createAccountContext, startSyncServer, waitFor } from "./testUtils";
+import { AuthSecretStorage, assertLoaded, co, z } from "jazz-tools";
+import { assert, afterEach, describe, expect, test, vi } from "vitest";
+import { startSyncServer } from "./syncServer.js";
+import { createAccountContext, databasePath } from "./testUtils.js";
 
 const Issue = co.map({ estimate: z.number() });
 
-afterAll(async () => {
-  await commands.cleanup();
-});
-
-describe("Browser sync", () => {
+describe("Sync", () => {
   afterEach(async () => {
     await new AuthSecretStorage().clear();
   });
 
   test("syncs conflicts on the same map thorugh sync server", async () => {
-    let syncServer = await startSyncServer(0, "sync-conflicts");
+    const filename = databasePath("sync-conflicts");
+    let syncServer = await startSyncServer({ filename });
 
     const { context, contextManager } = await createAccountContext({
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "browser1",
     });
 
@@ -39,7 +35,6 @@ describe("Browser sync", () => {
         sync: {
           peer: syncServer.url,
         },
-        storage: "indexedDB",
         databaseName: "browser2",
       },
       {
@@ -51,7 +46,7 @@ describe("Browser sync", () => {
       loadAs: account2,
     });
 
-    assert(loadedIssue);
+    assertLoaded(loadedIssue);
 
     await syncServer.close();
 
@@ -61,9 +56,9 @@ describe("Browser sync", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    syncServer = await startSyncServer(syncServer.port, "sync-conflicts");
+    syncServer = await startSyncServer({ port: syncServer.port, filename });
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(issue.estimate).toBe(3);
       expect(loadedIssue.estimate).toBe(3);
     });

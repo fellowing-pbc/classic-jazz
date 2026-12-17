@@ -4,15 +4,15 @@ import type {
   RawCoMap,
   SessionID,
   SyncMessage,
-} from "cojson";
+} from "../../exports.js";
 import {
   cojsonInternals,
   ControlledAgent,
   LocalNode,
   StorageApiAsync,
   StorageAPI,
-} from "cojson";
-import { WasmCrypto } from "cojson/crypto/WasmCrypto";
+} from "../../exports.js";
+import { WasmCrypto } from "../../crypto/WasmCrypto.js";
 import { onTestFinished } from "vitest";
 
 const { knownStateFromContent } = cojsonInternals;

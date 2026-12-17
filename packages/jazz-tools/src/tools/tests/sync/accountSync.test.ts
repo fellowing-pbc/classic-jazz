@@ -1,15 +1,7 @@
-import { commands } from "vitest/browser";
 import { AuthSecretStorage, Group, assertLoaded, co, z } from "jazz-tools";
-import {
-  assert,
-  afterAll,
-  afterEach,
-  describe,
-  expect,
-  onTestFinished,
-  test,
-} from "vitest";
-import { createAccountContext, startSyncServer } from "./testUtils";
+import { afterEach, describe, expect, test } from "vitest";
+import { startSyncServer } from "./syncServer.js";
+import { createAccountContext } from "./testUtils.js";
 
 const TestMap = co.map({ value: z.string() });
 
@@ -24,11 +16,7 @@ const CustomAccount = co
     }
   });
 
-afterAll(async () => {
-  await commands.cleanup();
-});
-
-describe("Browser sync", () => {
+describe("Sync", () => {
   afterEach(async () => {
     await new AuthSecretStorage().clear();
   });
@@ -40,7 +28,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
@@ -58,7 +45,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
     // Load map in second account
@@ -77,7 +63,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
@@ -92,7 +77,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
     });
 
@@ -106,7 +90,6 @@ describe("Browser sync", () => {
       sync: {
         when: "never",
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -124,7 +107,6 @@ describe("Browser sync", () => {
       sync: {
         when: "never",
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -137,14 +119,13 @@ describe("Browser sync", () => {
     expect(loadedMap.value).toBe("test data");
   });
 
-  test("syncs data between accounts when the the storage is shared but the sync server is not", async () => {
+  test("syncs data between accounts when the storage is shared but the sync server is not", async () => {
     const syncServer = await startSyncServer();
 
     const { context, contextManager } = await createAccountContext({
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -158,13 +139,12 @@ describe("Browser sync", () => {
     // Clearing the credentials storage so the next auth will be a new account
     await contextManager.getAuthSecretStorage().clear();
 
-    const newSyncServer = await commands.startSyncServer();
+    const newSyncServer = await startSyncServer();
 
     const { account: account2 } = await createAccountContext({
       sync: {
         peer: newSyncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -177,14 +157,13 @@ describe("Browser sync", () => {
     expect(loadedMap.value).toBe("test data");
   });
 
-  test("syncs data between accounts through storage when the the connection is down", async () => {
+  test("syncs data between accounts through storage when the connection is down", async () => {
     const syncServer = await startSyncServer();
 
     const { context, contextManager } = await createAccountContext({
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -195,11 +174,7 @@ describe("Browser sync", () => {
 
     await map.$jazz.waitForSync();
 
-    await syncServer.setOnline(true);
-
-    onTestFinished(async () => {
-      await syncServer.setOnline(false);
-    });
+    syncServer.setOnline(false);
 
     // Clearing the credentials storage so the next auth will be a new account
     await contextManager.getAuthSecretStorage().clear();
@@ -208,7 +183,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       databaseName: "jazz-storage",
       AccountSchema: CustomAccount,
     });
@@ -228,7 +202,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
       databaseName: "jazz-storage",
     });
@@ -239,7 +212,6 @@ describe("Browser sync", () => {
       sync: {
         when: "never",
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
       databaseName: "jazz-storage",
     });
@@ -256,7 +228,6 @@ describe("Browser sync", () => {
         sync: {
           peer: syncServer.url,
         },
-        storage: "indexedDB",
       });
 
     const group = Group.create(account1);
@@ -270,7 +241,6 @@ describe("Browser sync", () => {
         sync: {
           peer: syncServer.url,
         },
-        storage: "indexedDB",
       });
 
       const childGroup = Group.create(account);
@@ -294,7 +264,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
       databaseName: "jazz-storage",
     });
@@ -305,7 +274,6 @@ describe("Browser sync", () => {
       sync: {
         peer: syncServer.url,
       },
-      storage: "indexedDB",
       AccountSchema: CustomAccount,
       databaseName: "jazz-storage",
     });

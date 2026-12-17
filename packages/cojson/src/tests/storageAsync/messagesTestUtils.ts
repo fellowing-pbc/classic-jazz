@@ -1,4 +1,4 @@
-import type { CoValueCore, CojsonInternalTypes, SyncMessage } from "cojson";
+import type { CoValueCore, CojsonInternalTypes, SyncMessage } from "../../exports.js";
 
 function simplifySessions(msg: CojsonInternalTypes.CoValueKnownState) {
   const count = Object.values(msg.sessions).reduce(

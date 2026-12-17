@@ -1,13 +1,18 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { WasmCrypto } from "../../crypto/WasmCrypto.js";
 import {
   LocalNode,
   RawCoMap,
   StorageApiAsync,
   StorageReconciliationAcquireResult,
   cojsonInternals,
-} from "cojson";
-import { WasmCrypto } from "cojson/crypto/WasmCrypto";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { getIndexedDBStorage, internal_setDatabaseName } from "../index.js";
+} from "../../exports.js";
+import { getSqliteStorageAsync } from "../../storage/sqliteAsync/index.js";
+import {
+  LibSQLSqliteAsyncDriver,
+  deleteDb,
+  getDbPath,
+} from "../testStorage.js";
 import { toSimplifiedMessages } from "./messagesTestUtils.js";
 import {
   connectToSyncServer,
@@ -22,14 +27,17 @@ import {
 const Crypto = await WasmCrypto.create();
 let syncMessages: ReturnType<typeof trackMessages>;
 
-let dbName: string;
+let dbPath: string;
+
+function openStorage() {
+  return getSqliteStorageAsync(new LibSQLSqliteAsyncDriver(dbPath));
+}
 
 const originalStorageReconciliationBatchSize =
   cojsonInternals.STORAGE_RECONCILIATION_CONFIG.BATCH_SIZE;
 
 beforeEach(() => {
-  dbName = `test-${crypto.randomUUID()}`;
-  internal_setDatabaseName(dbName);
+  dbPath = getDbPath();
   syncMessages = trackMessages();
   cojsonInternals.setSyncStateTrackingBatchDelay(0);
   cojsonInternals.setCoValueLoadingRetryDelay(10);
@@ -40,12 +48,12 @@ beforeEach(() => {
 
 afterEach(async () => {
   syncMessages.restore();
-  indexedDB.deleteDatabase(dbName);
+  deleteDb(dbPath);
 });
 
 test("should sync and load data from storage", async () => {
   const node1 = createTestNode();
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
 
   const group = node1.createGroup();
   const map = group.createMap();
@@ -73,7 +81,7 @@ test("should sync and load data from storage", async () => {
   syncMessages.clear();
 
   const node2 = createTestNode({ secret: node1.agentSecret });
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   const map2 = await node2.load(map.id);
   if (map2 === "unavailable") {
@@ -102,7 +110,7 @@ test("should sync and load data from storage", async () => {
 test("should send an empty content message if there is no content", async () => {
   const node1 = createTestNode();
 
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
 
   const group = node1.createGroup();
   const map = group.createMap();
@@ -129,7 +137,7 @@ test("should send an empty content message if there is no content", async () => 
 
   const node2 = createTestNode({ secret: node1.agentSecret });
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   const map2 = await node2.load(map.id);
   if (map2 === "unavailable") {
@@ -161,7 +169,7 @@ test("persists deleted coValue marker as a deletedCoValues work queue entry", as
     Crypto.newRandomSessionID(Crypto.getAgentID(agentSecret)),
     Crypto,
   );
-  const storage = await getIndexedDBStorage();
+  const storage = await openStorage();
   node.setStorage(storage);
 
   const group = node.createGroup();
@@ -193,7 +201,7 @@ test("delete flow: eraseAllDeletedCoValues removes history, preserves tombstone,
     Crypto.newRandomSessionID(Crypto.getAgentID(agentSecret)),
     Crypto,
   );
-  const storage1 = await getIndexedDBStorage();
+  const storage1 = await openStorage();
   node1.setStorage(storage1);
 
   const group = node1.createGroup();
@@ -219,7 +227,7 @@ test("delete flow: eraseAllDeletedCoValues removes history, preserves tombstone,
     return true;
   });
 
-  // Tombstone-only load from storage (new node with same IDB dbName)
+  // Tombstone-only load from storage (new node with same database file)
   node1.gracefulShutdown();
   syncMessages.clear();
 
@@ -228,7 +236,7 @@ test("delete flow: eraseAllDeletedCoValues removes history, preserves tombstone,
     Crypto.newRandomSessionID(Crypto.getAgentID(agentSecret)),
     Crypto,
   );
-  const storage2 = await getIndexedDBStorage();
+  const storage2 = await openStorage();
   node2.setStorage(storage2);
 
   const map2 = await node2.load(map.id);
@@ -252,7 +260,7 @@ test("eraseAllDeletedCoValues does not break when called while a coValue is stre
     Crypto.newRandomSessionID(Crypto.getAgentID(agentSecret)),
     Crypto,
   );
-  const storage = await getIndexedDBStorage();
+  const storage = await openStorage();
   node.setStorage(storage);
 
   const group = node.createGroup();
@@ -264,7 +272,7 @@ test("eraseAllDeletedCoValues does not break when called while a coValue is stre
 
   storage.close();
 
-  const newStorage = await getIndexedDBStorage();
+  const newStorage = await openStorage();
 
   const callback = vi.fn();
 
@@ -279,7 +287,7 @@ test("eraseAllDeletedCoValues does not break when called while a coValue is stre
 test("should load dependencies correctly (group inheritance)", async () => {
   const node1 = createTestNode();
 
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
   const group = node1.createGroup();
   const parentGroup = node1.createGroup();
 
@@ -314,7 +322,7 @@ test("should load dependencies correctly (group inheritance)", async () => {
 
   const node2 = createTestNode({ secret: node1.agentSecret });
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   await node2.load(map.id);
 
@@ -344,7 +352,7 @@ test("should load dependencies correctly (group inheritance)", async () => {
 test("should not send the same dependency value twice", async () => {
   const node1 = createTestNode();
 
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
 
   const group = node1.createGroup();
   const parentGroup = node1.createGroup();
@@ -365,7 +373,7 @@ test("should not send the same dependency value twice", async () => {
 
   const node2 = createTestNode({ secret: node1.agentSecret });
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   await node2.load(map.id);
   await node2.load(mapFromParent.id);
@@ -400,7 +408,7 @@ test("should not send the same dependency value twice", async () => {
 test("should recover from data loss", async () => {
   const node1 = createTestNode();
 
-  const storage = await getIndexedDBStorage();
+  const storage = await openStorage();
   node1.setStorage(storage);
 
   const group = node1.createGroup();
@@ -452,7 +460,7 @@ test("should recover from data loss", async () => {
 
   const node2 = createTestNode({ secret: node1.agentSecret });
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   const map2 = await node2.load(map.id);
 
@@ -487,7 +495,7 @@ test("should recover from data loss", async () => {
 test("should sync multiple sessions in a single content message", async () => {
   const node1 = createTestNode();
 
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
 
   const group = node1.createGroup();
 
@@ -501,7 +509,7 @@ test("should sync multiple sessions in a single content message", async () => {
 
   const node2 = createTestNode({ secret: node1.agentSecret });
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   const map2 = await node2.load(map.id);
   if (map2 === "unavailable") {
@@ -520,7 +528,7 @@ test("should sync multiple sessions in a single content message", async () => {
 
   syncMessages.clear();
 
-  node3.setStorage(await getIndexedDBStorage());
+  node3.setStorage(await openStorage());
 
   const map3 = await node3.load(map.id);
   if (map3 === "unavailable") {
@@ -549,7 +557,7 @@ test("should sync multiple sessions in a single content message", async () => {
 test("large coValue upload streaming", async () => {
   const node1 = createTestNode();
 
-  node1.setStorage(await getIndexedDBStorage());
+  node1.setStorage(await openStorage());
 
   const group = node1.createGroup();
   const largeMap = group.createMap();
@@ -577,7 +585,7 @@ test("large coValue upload streaming", async () => {
 
   syncMessages.clear();
 
-  node2.setStorage(await getIndexedDBStorage());
+  node2.setStorage(await openStorage());
 
   const largeMapOnNode2 = await node2.load(largeMap.id);
 
@@ -616,7 +624,7 @@ test("should sync and load accounts from storage", async () => {
   const { node: node1, accountID } = await LocalNode.withNewlyCreatedAccount({
     crypto: Crypto,
     initialAgentSecret: agentSecret,
-    storage: await getIndexedDBStorage(),
+    storage: await openStorage(),
     creationProps: {
       name: "test",
     },
@@ -653,7 +661,7 @@ test("should sync and load accounts from storage", async () => {
     accountSecret: agentSecret,
     accountID,
     peers: [],
-    storage: await getIndexedDBStorage(),
+    storage: await openStorage(),
     sessionID: Crypto.newRandomSessionID(Crypto.getAgentID(agentSecret)),
   });
 
@@ -683,7 +691,7 @@ describe("sync state persistence", () => {
   test("unsynced coValues are asynchronously persisted to storage", async () => {
     // Client is not connected to a sync server, so sync will not be completed
     const client = createTestNode();
-    client.setStorage(await getIndexedDBStorage());
+    client.setStorage(await openStorage());
 
     const group = client.createGroup();
     const map = group.createMap();
@@ -705,7 +713,7 @@ describe("sync state persistence", () => {
   test("synced coValues are removed from storage", async () => {
     const syncServer = createTestNode();
     const client = createTestNode();
-    client.setStorage(await getIndexedDBStorage());
+    client.setStorage(await openStorage());
 
     connectToSyncServer(client, syncServer);
 
@@ -728,7 +736,7 @@ describe("sync state persistence", () => {
 
   test("unsynced coValues are persisted to storage when the node is shutdown", async () => {
     const client = createTestNode();
-    client.setStorage(await getIndexedDBStorage());
+    client.setStorage(await openStorage());
 
     const group = client.createGroup();
     const map = group.createMap();
@@ -752,7 +760,7 @@ describe("sync resumption", () => {
   test("unsynced coValues are resumed when the node is restarted", async () => {
     // Client is not connected to a sync server, so sync will not be completed
     const node1 = createTestNode();
-    const storage = await getIndexedDBStorage();
+    const storage = await openStorage();
     node1.setStorage(storage);
 
     const getUnsyncedCoValueIDsFromStorage = async () =>
@@ -794,7 +802,7 @@ describe("sync resumption", () => {
 describe("getCoValueIDs", () => {
   test("returns CoValue IDs in batch from storage", async () => {
     const node1 = createTestNode();
-    node1.setStorage(await getIndexedDBStorage());
+    node1.setStorage(await openStorage());
 
     const group = node1.createGroup();
     const map = group.createMap();
@@ -812,7 +820,7 @@ describe("getCoValueIDs", () => {
 
   test("paginates when there are more CoValues than the limit and returns each ID only once", async () => {
     const node1 = createTestNode();
-    node1.setStorage(await getIndexedDBStorage());
+    node1.setStorage(await openStorage());
 
     const group = node1.createGroup();
     const expectedIds = new Set<string>([group.id]);
@@ -856,7 +864,7 @@ describe("getCoValueIDs", () => {
 describe("getCoValueCount", () => {
   test("returns 0 when storage has no CoValues", async () => {
     const node1 = createTestNode();
-    node1.setStorage(await getIndexedDBStorage());
+    node1.setStorage(await openStorage());
 
     const count = await new Promise<number>((resolve) => {
       node1.storage!.getCoValueCount(resolve);
@@ -867,7 +875,7 @@ describe("getCoValueCount", () => {
 
   test("returns CoValue count after storing CoValues", async () => {
     const node1 = createTestNode();
-    node1.setStorage(await getIndexedDBStorage());
+    node1.setStorage(await openStorage());
 
     const countEmpty = await new Promise<number>((resolve) => {
       node1.storage!.getCoValueCount(resolve);
@@ -889,7 +897,7 @@ describe("getCoValueCount", () => {
 describe("full storage reconciliation", () => {
   test("syncs CoValues in storage", async () => {
     const client = createTestNode();
-    const storage = await getIndexedDBStorage();
+    const storage = await openStorage();
     client.setStorage(storage);
 
     const group = client.createGroup();
@@ -919,7 +927,7 @@ describe("full storage reconciliation", () => {
     cojsonInternals.setStorageReconciliationBatchSize(2);
 
     const client = createTestNode();
-    const storage = await getIndexedDBStorage();
+    const storage = await openStorage();
     client.setStorage(storage);
 
     const group = client.createGroup();
@@ -977,7 +985,7 @@ describe("full storage reconciliation", () => {
 
     test("full storage reconciliation is run when adding a new persistent server peer", async () => {
       const client = createTestNode({ enableFullStorageReconciliation: true });
-      const storage = await getIndexedDBStorage();
+      const storage = await openStorage();
       client.setStorage(storage);
 
       const group = client.createGroup();
@@ -1003,7 +1011,7 @@ describe("full storage reconciliation", () => {
 
       const syncServer = createTestNode();
       const client = createTestNode({ enableFullStorageReconciliation: true });
-      const storage = await getIndexedDBStorage();
+      const storage = await openStorage();
       client.setStorage(storage);
 
       connectToSyncServer(client, syncServer, false);
@@ -1030,7 +1038,7 @@ describe("full storage reconciliation", () => {
 
       const syncServer = createTestNode();
       let client = createTestNode({ enableFullStorageReconciliation: true });
-      const storage = await getIndexedDBStorage();
+      const storage = await openStorage();
       client.setStorage(storage);
 
       const group = client.createGroup();
@@ -1067,7 +1075,7 @@ describe("full storage reconciliation", () => {
 
       const syncServer = createTestNode();
       let client = createTestNode({ enableFullStorageReconciliation: true });
-      const storage = await getIndexedDBStorage();
+      const storage = await openStorage();
       client.setStorage(storage);
 
       const group = client.createGroup();

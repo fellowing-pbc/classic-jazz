@@ -14,7 +14,7 @@ import {
 import { SyncMessagesLog } from "./testUtils";
 import { knownStateFromContent } from "../coValueContentMessage";
 
-class LibSQLSqliteAsyncDriver implements SQLiteDatabaseDriverAsync {
+export class LibSQLSqliteAsyncDriver implements SQLiteDatabaseDriverAsync {
   private readonly db: DatabaseT;
 
   constructor(filename: string) {
@@ -122,7 +122,7 @@ function unlinkIfExists(path: string): void {
   }
 }
 
-function deleteDb(dbPath: string): void {
+export function deleteDb(dbPath: string): void {
   unlinkIfExists(dbPath);
   unlinkIfExists(`${dbPath}-wal`);
   unlinkIfExists(`${dbPath}-shm`);

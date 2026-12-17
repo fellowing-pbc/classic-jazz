@@ -1,7 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { unlinkSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   Account,
   AccountClass,
@@ -15,60 +11,28 @@ import {
 } from "jazz-tools";
 import { assertLoaded } from "jazz-tools/testing";
 import { startWorker } from "jazz-tools/worker";
-import { afterAll, describe, expect, onTestFinished, test } from "vitest";
-import { createWorkerAccount } from "../createWorkerAccount.js";
-import { startSyncServer } from "../startSyncServer.js";
-import { waitFor } from "./utils.js";
-import { serverDefaults } from "../config.js";
-
-const dbPath = join(tmpdir(), `test-${randomUUID()}.db`);
-
-afterAll(() => {
-  unlinkSync(dbPath);
-});
+import { describe, expect, test, vi } from "vitest";
+import { startSyncServer } from "../../tools/tests/sync/syncServer.js";
+import { createWorkerAccount } from "./createWorkerAccount.js";
 
 async function setup<
   S extends
     | (AccountClass<Account> & CoValueFromRaw<Account>)
     | AnyAccountSchema,
 >(AccountSchema?: S, activeAccount = true) {
-  const { server, port, host } = await setupSyncServer();
-
-  const syncServer = `ws://${host}:${port}`;
+  const server = await startSyncServer();
 
   const { worker, done, waitForConnection, subscribeToConnectionChange } =
-    await setupWorker(syncServer, AccountSchema, activeAccount);
+    await setupWorker(server.url, AccountSchema, activeAccount);
 
   return {
     worker,
     done,
-    syncServer,
     server,
-    port,
-    host,
+    syncServer: server.url,
     waitForConnection,
     subscribeToConnectionChange,
   };
-}
-
-async function setupSyncServer(
-  defaultHost = serverDefaults.host,
-  defaultPort = "0",
-) {
-  const server = await startSyncServer({
-    host: defaultHost,
-    port: defaultPort,
-    inMemory: false,
-    db: dbPath,
-  });
-
-  const port = (server.address() as { port: number }).port.toString();
-
-  onTestFinished(() => {
-    server.close();
-  });
-
-  return { server, port, host: defaultHost };
 }
 
 async function setupWorker<
@@ -256,7 +220,7 @@ describe("startWorker integration", () => {
     await map.$jazz.waitForSync();
 
     // Close the sync server
-    worker1.server.close();
+    await worker1.server.close();
 
     // Create a new value while server is down
     const map2 = TestMap.create(
@@ -269,12 +233,7 @@ describe("startWorker integration", () => {
     map.$jazz.set("value", "updated while offline");
 
     // Start a new sync server on the same port
-    const newServer = await startSyncServer({
-      host: worker1.host,
-      port: worker1.port,
-      inMemory: true,
-      db: "",
-    });
+    const newServer = await startSyncServer({ port: worker1.server.port });
 
     await worker1.worker.$jazz.waitForAllCoValuesSync();
 
@@ -293,7 +252,7 @@ describe("startWorker integration", () => {
 
     // Cleanup
     await worker2.done();
-    newServer.close();
+    await newServer.close();
   });
 
   test("waitForConnection resolves when connection is established", async () => {
@@ -303,22 +262,17 @@ describe("startWorker integration", () => {
     await worker1.waitForConnection();
 
     // Close the sync server
-    worker1.server.close();
+    await worker1.server.close();
 
     // Start a new sync server on the same port
-    const newServer = await startSyncServer({
-      host: worker1.host,
-      port: worker1.port,
-      inMemory: true,
-      db: "",
-    });
+    const newServer = await startSyncServer({ port: worker1.server.port });
 
     // Should reconnect and resolve
     await worker1.waitForConnection();
 
     // Cleanup
     await worker1.done();
-    newServer.close();
+    await newServer.close();
   });
 
   test("subscribeToConnectionChange notifies on connection state changes", async () => {
@@ -331,34 +285,29 @@ describe("startWorker integration", () => {
       connectionStates.push(isConnected);
     });
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(connectionStates).toEqual([true]);
     });
 
     // Close the sync server
-    worker1.server.close();
+    await worker1.server.close();
 
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(connectionStates).toEqual([true, false]);
     });
 
     // Start a new sync server on the same port
-    const newServer = await startSyncServer({
-      host: worker1.host,
-      port: worker1.port,
-      inMemory: true,
-      db: "",
-    });
+    const newServer = await startSyncServer({ port: worker1.server.port });
 
     // Wait a bit for the reconnection to be detected
-    await waitFor(() => {
+    await vi.waitFor(() => {
       expect(connectionStates).toEqual([true, false, true]);
     });
 
     // Cleanup
     unsubscribe();
     await worker1.done();
-    newServer.close();
+    await newServer.close();
   });
 
   test("startWorker should be able to skip the inbox load", async () => {
@@ -367,8 +316,7 @@ describe("startWorker integration", () => {
       profile: co.profile(),
     });
 
-    const syncServer = await setupSyncServer();
-    const syncServerUrl = `ws://${syncServer.host}:${syncServer.port}`;
+    const { url: syncServerUrl } = await startSyncServer();
     const { accountID, agentSecret } = await createWorkerAccount({
       name: "test-worker",
       peer: syncServerUrl,
