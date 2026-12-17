@@ -14,25 +14,11 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
-    "./ssr": {
-      "@jazz-tools/source": "./src/tools/ssr/index.ts",
-      "types": "./dist/tools/ssr/ssr.d.ts",
-      "default": "./dist/tools/ssr.js"
-    },
-    "./browser": {
-      "@jazz-tools/source": "./src/browser/index.ts",
-      "types": "./dist/browser/index.d.ts",
-      "default": "./dist/browser/index.js"
-    },
     "./media": {
       "@jazz-tools/source": "./src/media/index.ts",
       "react-native": {
         "types": "./dist/media/index.native.d.ts",
         "default": "./dist/media/index.native.js"
-      },
-      "browser": {
-        "types": "./dist/media/index.browser.d.ts",
-        "default": "./dist/media/index.browser.js"
       },
       "node": {
         "@jazz-tools/source": "./src/media/index.server.ts",
@@ -42,166 +28,34 @@
       "types": "./dist/media/index.d.ts",
       "default": "./dist/media/index.js"
     },
-    "./media/server": {
-      "@jazz-tools/source": "./src/media/index.server.ts",
-      "types": "./dist/media/index.server.d.ts",
-      "default": "./dist/media/index.server.js"
-    },
     "./expo": {
       "@jazz-tools/source": "./src/expo/index.ts",
       "types": "./dist/expo/index.d.ts",
       "default": "./dist/expo/index.js"
     },
-    "./expo/testing": {
-      "@jazz-tools/source": "./src/expo/testing.tsx",
-      "types": "./dist/expo/testing.d.ts",
-      "default": "./dist/expo/testing.js"
-    },
     "./expo/polyfills": {
       "@jazz-tools/source": "./src/react-native-core/polyfills/index.js",
       "default": "./dist/expo/polyfills.js"
-    },
-    "./inspector": {
-      "@jazz-tools/source": "./src/inspector/index.ts",
-      "types": "./dist/inspector/index.d.ts",
-      "default": "./dist/inspector/index.js"
-    },
-    "./inspector/standalone": {
-      "@jazz-tools/source": "./src/inspector/standalone.tsx",
-      "types": "./dist/inspector/standalone.d.ts",
-      "default": "./dist/inspector/standalone.js"
-    },
-    "./inspector/register-custom-element": {
-      "@jazz-tools/source": "./src/inspector/register-custom-element.ts",
-      "types": "./dist/inspector/register-custom-element.d.ts",
-      "default": "./dist/inspector/register-custom-element.js"
-    },
-    "./prosemirror": {
-      "@jazz-tools/source": "./src/prosemirror/index.ts",
-      "types": "./dist/prosemirror/index.d.ts",
-      "default": "./dist/prosemirror/index.js"
-    },
-    "./react": {
-      "@jazz-tools/source": "./src/react/index.ts",
-      "types": "./dist/react/index.d.ts",
-      "default": "./dist/react/index.js"
-    },
-    "./react/ssr": {
-      "@jazz-tools/source": "./src/react/ssr.ts",
-      "types": "./dist/react/ssr.d.ts",
-      "default": "./dist/react/ssr.js"
-    },
-    "./react/testing": {
-      "@jazz-tools/source": "./src/react/testing.tsx",
-      "types": "./dist/react/testing.d.ts",
-      "default": "./dist/react/testing.js"
     },
     "./react-core": {
       "@jazz-tools/source": "./src/react-core/index.ts",
       "types": "./dist/react-core/index.d.ts",
       "default": "./dist/react-core/index.js"
     },
-    "./react-core/testing": {
-      "@jazz-tools/source": "./src/react-core/testing.tsx",
-      "types": "./dist/react-core/testing.d.ts",
-      "default": "./dist/react-core/testing.js"
-    },
-    "./react-native": {
-      "@jazz-tools/source": "./src/react-native/index.ts",
-      "types": "./dist/react-native/index.d.ts",
-      "default": "./dist/react-native/index.js"
-    },
-    "./react-native/testing": {
-      "@jazz-tools/source": "./src/react-native/testing.tsx",
-      "types": "./dist/react-native/testing.d.ts",
-      "default": "./dist/react-native/testing.js"
-    },
-    "./react-native/polyfills": {
-      "@jazz-tools/source": "./src/react-native-core/polyfills/index.js",
-      "default": "./dist/react-native/polyfills.js"
-    },
     "./react-native-core": {
       "@jazz-tools/source": "./src/react-native-core/index.ts",
       "types": "./dist/react-native-core/index.d.ts",
       "default": "./dist/react-native-core/index.js"
-    },
-    "./react-native-core/testing": {
-      "@jazz-tools/source": "./src/react-native-core/testing.tsx",
-      "types": "./dist/react-native-core/testing.d.ts",
-      "default": "./dist/react-native-core/testing.js"
-    },
-    "./svelte": {
-      "svelte": "./dist/svelte/index.js",
-      "@jazz-tools/source": "./src/svelte/index.ts",
-      "types": "./dist/svelte/index.d.ts",
-      "default": "./dist/svelte/index.js"
-    },
-    "./svelte/testing": {
-      "svelte": "./dist/svelte/testing.js",
-      "@jazz-tools/source": "./src/svelte/testing.ts",
-      "types": "./dist/svelte/testing.d.ts",
-      "default": "./dist/svelte/testing.js"
-    },
-    "./tiptap": {
-      "@jazz-tools/source": "./src/tiptap/index.ts",
-      "types": "./dist/tiptap/index.d.ts",
-      "default": "./dist/tiptap/index.js"
     },
     "./worker": {
       "@jazz-tools/source": "./src/worker/index.ts",
       "types": "./dist/worker/index.d.ts",
       "default": "./dist/worker/index.js"
     },
-    "./better-auth/auth/client": {
-      "@jazz-tools/source": "./src/better-auth/auth/client.ts",
-      "types": "./dist/better-auth/auth/client.d.ts",
-      "default": "./dist/better-auth/auth/client.js"
-    },
-    "./better-auth/auth/react": {
-      "@jazz-tools/source": "./src/better-auth/auth/react.tsx",
-      "types": "./dist/better-auth/auth/react.d.ts",
-      "default": "./dist/better-auth/auth/react.js"
-    },
-    "./better-auth/auth/svelte": {
-      "svelte": "./dist/better-auth/auth/svelte.svelte",
-      "@jazz-tools/source": "./src/better-auth/auth/svelte.svelte",
-      "types": "./dist/better-auth/auth/svelte.d.ts",
-      "default": "./dist/better-auth/auth/svelte.svelte"
-    },
-    "./better-auth/auth/server": {
-      "@jazz-tools/source": "./src/better-auth/auth/server.ts",
-      "types": "./dist/better-auth/auth/server.d.ts",
-      "default": "./dist/better-auth/auth/server.js"
-    },
-    "./better-auth/database-adapter": {
-      "@jazz-tools/source": "./src/better-auth/database-adapter/index.ts",
-      "types": "./dist/better-auth/database-adapter/index.d.ts",
-      "default": "./dist/better-auth/database-adapter/index.js"
-    },
     "./load-edge-wasm": {
       "@jazz-tools/source": "./src/worker/edge-wasm.ts",
       "types": "./dist/worker/edge-wasm.d.ts",
       "default": "./dist/worker/edge-wasm.js"
-    },
-    "./wasm": {
-      "@jazz-tools/source": "./src/worker/wasm.ts",
-      "types": "./dist/worker/wasm.d.ts",
-      "default": "./dist/worker/wasm.js"
-    },
-    "./napi": {
-      "@jazz-tools/source": "./src/worker/napi-crypto.ts",
-      "types": "./dist/worker/napi-crypto.d.ts",
-      "default": "./dist/worker/napi-crypto.js"
-    },
-    "./mcp": {
-      "@jazz-tools/source": "./src/mcp/server.ts",
-      "types": "./dist/mcp/server.d.ts",
-      "default": "./dist/mcp/server.js"
-    },
-    "./mcp/build-index": {
-      "@jazz-tools/source": "./src/mcp/build-index.ts",
-      "types": "./dist/mcp/build-index.d.ts",
-      "default": "./dist/mcp/build-index.js"
     }
   },
   "type": "module",
@@ -215,20 +69,9 @@
   "dependencies": {
     "@scure/base": "2.5.1",
     "@scure/bip39": "^2.5.0",
-    "@tiptap/core": "catalog:tiptap",
-    "@tiptap/pm": "catalog:tiptap",
-    "clsx": "^2.0.0",
     "cojson": "workspace:@fellowing/cojson@*",
-    "cojson-storage-indexeddb": "workspace:@fellowing/cojson-storage-indexeddb@*",
     "cojson-transport-ws": "workspace:@fellowing/cojson-transport-ws@*",
     "fast-myers-diff": "^3.2.0",
-    "goober": "^2.1.18",
-    "prosemirror-example-setup": "^1.2.2",
-    "prosemirror-menu": "^1.2.4",
-    "prosemirror-model": "^1.21.1",
-    "prosemirror-schema-basic": "^1.2.2",
-    "prosemirror-state": "^1.4.3",
-    "prosemirror-transform": "^1.9.0",
     "use-sync-external-store": "^1.5.0",
     "zod": "4.6.7"
   },
@@ -241,25 +84,18 @@
     "test": "vitest --run --root ../../ --project jazz-tools",
     "test:watch": "vitest --watch --root ../../ --project jazz-tools",
     "types": "tsc --outDir dist",
-    "build:svelte": "rm -rf dist/svelte && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json",
-    "build:better-auth-svelte": "mkdir -p dist/better-auth/auth && svelte-package -i src/better-auth/auth -o dist/better-auth/auth-temp --tsconfig tsconfig.svelte.json && cp dist/better-auth/auth-temp/svelte.svelte dist/better-auth/auth/svelte.svelte && cp dist/better-auth/auth-temp/svelte.svelte.d.ts dist/better-auth/auth/svelte.d.ts && rm -rf dist/better-auth/auth-temp",
-    "build": "tsup && pnpm types && pnpm build:svelte && pnpm build:better-auth-svelte"
+    "build": "tsup && pnpm types"
   },
   "devDependencies": {
     "@scure/bip39": "^2.5.0",
-    "@sveltejs/package": "^3.0.3",
-    "@sveltejs/vite-plugin-svelte": "^6.1.0",
     "@testing-library/dom": "^10.4.0",
-    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/svelte": "^5.4.2",
     "@types/react": "19.1.0",
     "@types/react-dom": "19.1.0",
     "@types/use-sync-external-store": "^1.5.0",
+    "@types/ws": "^8.18.2",
     "libsql": "^0.5.13",
     "msw": "^3.0.10",
-    "oauth2-mock-server": "^9.3.0",
-    "playwright": "catalog:default",
     "queueueue": "^4.1.2",
     "react-error-boundary": "^6.1.7",
     "tsup": "9.0.0",
@@ -269,40 +105,24 @@
   },
   "peerDependencies": {
     "@bam.tech/react-native-image-resizer": "*",
-    "@op-engineering/op-sqlite": "*",
     "@react-native-community/netinfo": "*",
-    "better-auth": "^1.4.7",
-    "expo-file-system": "*",
     "expo-image-manipulator": "*",
     "expo-secure-store": "*",
     "expo-sqlite": "*",
     "react": "*",
-    "react-dom": "*",
     "react-native": "*",
     "react-native-fast-encoder": "^0.3.1",
-    "react-native-mmkv": "^4.2.0",
-    "react-native-nitro-modules": "^0.37.2",
     "react-native-passkey": "^3.0.0",
-    "sharp": "^0.35.5",
-    "svelte": "^5.0.0"
+    "sharp": "^0.35.5"
   },
   "peerDependenciesMeta": {
     "@bam.tech/react-native-image-resizer": {
       "optional": true
     },
-    "@op-engineering/op-sqlite": {
-      "optional": true
-    },
     "@react-native-community/netinfo": {
       "optional": true
     },
-    "better-auth": {
-      "optional": true
-    },
     "expo-image-manipulator": {
-      "optional": true
-    },
-    "expo-file-system": {
       "optional": true
     },
     "expo-secure-store": {
@@ -314,28 +134,16 @@
     "react": {
       "optional": true
     },
-    "react-dom": {
-      "optional": true
-    },
     "react-native": {
       "optional": true
     },
     "react-native-fast-encoder": {
       "optional": true
     },
-    "react-native-mmkv": {
-      "optional": true
-    },
-    "react-native-nitro-modules": {
-      "optional": true
-    },
     "react-native-passkey": {
       "optional": true
     },
     "sharp": {
-      "optional": true
-    },
-    "svelte": {
       "optional": true
     }
   }

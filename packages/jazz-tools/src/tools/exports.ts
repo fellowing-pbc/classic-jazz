@@ -80,15 +80,8 @@ export {
   AuthSecretStorage,
   type AuthSetPayload,
 } from "./auth/AuthSecretStorage.js";
-export {
-  JazzClerkAuth,
-  MinimalClerkClient,
-  isClerkCredentials,
-  BrowserClerkAuth,
-} from "./auth/clerk/index.js";
 export { KvStoreContext, type KvStore } from "./auth/KvStoreContext.js";
 export { InMemoryKVStore } from "./auth/InMemoryKVStore.js";
-export { DemoAuth } from "./auth/DemoAuth.js";
 export { PassphraseAuth } from "./auth/PassphraseAuth.js";
 
 export {
@@ -144,8 +137,6 @@ export {
   parseAuthToken,
   type HttpRoute,
 } from "./coValues/request.js";
-
-export * from "./ssr/index.js";
 
 export { captureStack } from "./subscribe/errorReporting.js";
 

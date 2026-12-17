@@ -8,7 +8,6 @@ export {
   useCoState,
   useCoStates,
   experimental_useInboxSender,
-  useDemoAuth,
   usePassphraseAuth,
   useJazzContextValue,
   useAuthSecretStorage,
