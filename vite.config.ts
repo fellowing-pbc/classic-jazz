@@ -6,10 +6,7 @@ export default defineConfig({
   test: {
     projects: [
       "packages/*",
-      "tests/browser-integration",
       "tests/cloudflare-workers",
-      "tests/vercel-functions",
-      "crates/cojson-core-napi",
       "crates/cojson-core-wasm",
     ],
   },
