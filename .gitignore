@@ -1,7 +1,6 @@
 node_modules
 yarn-error.log
 lerna-debug.log
-docsTmp
 .DS_Store
 .turbo
 coverage
@@ -10,15 +9,8 @@ coverage
 # Typescript
 **/*.tsbuildinfo
 
-# Next.js
-**/.next
-
 # Vite output
 **/dist
-__screenshots__
-
-# Playwright
-test-results
 
 # Java
 .java-version
@@ -28,10 +20,6 @@ test-results
 .vscode/*
 .idea/*
 
-.svelte-kit
-
 .cursorrules
 .windsurfrules
 .claude/settings.local.json
-
-playwright-report
