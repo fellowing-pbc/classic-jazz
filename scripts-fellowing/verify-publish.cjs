@@ -8,7 +8,7 @@
  * the given version. It never asks the registry: propagation there can lag
  * the publish by far longer than a job should wait.
  *
- * Usage: node scripts-fellowing/verify-publish.cjs 0.20.19-fellowing.0
+ * Usage: node scripts-fellowing/verify-publish.cjs 1.0.0
  */
 const fs = require("fs");
 const { execSync } = require("child_process");
@@ -16,10 +16,8 @@ const { execSync } = require("child_process");
 const SUMMARY = "pnpm-publish-summary.json";
 
 const version = process.argv[2];
-if (!version || !/^\d+\.\d+\.\d+-fellowing\.\d+$/.test(version)) {
-  console.error(
-    "usage: verify-publish.cjs <jazz-base>-fellowing.<N>  e.g. 0.20.19-fellowing.0",
-  );
+if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
+  console.error("usage: verify-publish.cjs <version>  e.g. 1.0.0");
   process.exit(1);
 }
 
@@ -30,9 +28,9 @@ const names = execSync("git ls-files '*package.json'", { encoding: "utf8" })
   .filter((j) => j.name && j.name.startsWith("@fellowing/") && !j.private)
   .map((j) => j.name);
 
-if (names.length !== 15) {
+if (names.length !== 6) {
   console.error(
-    `expected exactly 15 publishable packages, found ${names.length}`,
+    `expected exactly 6 publishable packages, found ${names.length}`,
   );
   process.exit(1);
 }

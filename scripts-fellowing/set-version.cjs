@@ -1,22 +1,19 @@
 #!/usr/bin/env node
 /**
- * Stamp the fork's release version across the 15 published packages.
+ * Stamp a release version across the 6 published packages. They always carry
+ * the same version.
  *
- * Usage: node scripts-fellowing/set-version.cjs 0.20.19-fellowing.0
- *
- * Scheme (docs/plans/stack-ownership.md): <jazz-base>-fellowing.N, where the
- * base always matches the upstream release this tree carries. All 15 packages
- * version in lockstep (the napi loader's baked version check requires it).
+ * Usage: node scripts-fellowing/set-version.cjs 1.0.0
  *
  * Also:
  * - ensures publishConfig.access=public on every @fellowing/* package
  *   (scoped packages default to restricted on publish)
  * - stamps the repository field (fork URL + per-package directory) — trusted
  *   publishing's provenance validation rejects a mismatched repository.url,
- *   and upstream merges can reintroduce garden-co URLs
+ *   and a port from upstream can bring back its URLs
  * - normalizes any pinned workspace ranges pointing at @fellowing/* packages
  *   to `@*` — a pin like `workspace:@fellowing/cojson@0.20.19` stops
- *   resolving once the workspace version is a prerelease
+ *   resolving once the workspace version is another one
  */
 const fs = require("fs");
 const path = require("path");
@@ -25,24 +22,8 @@ const { execSync } = require("child_process");
 const REPOSITORY_URL = "git+https://github.com/fellowing-pbc/classic-jazz.git";
 
 const version = process.argv[2];
-if (!version || !/^\d+\.\d+\.\d+-fellowing\.\d+$/.test(version)) {
-  console.error(
-    "usage: set-version.cjs <jazz-base>-fellowing.<N>  e.g. 0.20.19-fellowing.0",
-  );
-  process.exit(1);
-}
-
-// The tree carries the upstream jazz base it forked from; a version claiming
-// a different base would publish 15 immutable packages advertising an
-// upstream release this tree does not contain.
-const anchor = JSON.parse(
-  fs.readFileSync("packages/cojson/package.json", "utf8"),
-);
-const treeBase = anchor.version.replace(/-fellowing\.\d+$/, "");
-if (!version.startsWith(`${treeBase}-fellowing.`)) {
-  console.error(
-    `version base mismatch: tree carries ${treeBase} (packages/cojson), got ${version}`,
-  );
+if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
+  console.error("usage: set-version.cjs <version>  e.g. 1.0.0");
   process.exit(1);
 }
 
@@ -93,9 +74,9 @@ for (const f of files) {
 console.log(
   `stamped ${stamped} packages at ${version}; normalized ${normalized} pinned workspace ranges`,
 );
-if (stamped !== 15) {
+if (stamped !== 6) {
   console.error(
-    `expected exactly 15 @fellowing/* packages, stamped ${stamped}`,
+    `expected exactly 6 @fellowing/* packages, stamped ${stamped}`,
   );
   process.exit(1);
 }
