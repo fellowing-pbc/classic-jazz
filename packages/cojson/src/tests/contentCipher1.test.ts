@@ -5,7 +5,6 @@ import { base58, base64url } from "@scure/base";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { RawCoMap } from "../coValues/coMap.js";
 import type { Encrypted, KeyID, KeySecret } from "../crypto/crypto.js";
-import { NapiCrypto } from "../crypto/NapiCrypto.js";
 import { RNCrypto } from "../crypto/RNCrypto.js";
 import { WasmCrypto } from "../crypto/WasmCrypto.js";
 import { stableStringify } from "../jsonStringify.js";
@@ -15,10 +14,11 @@ import {
   setupTestNode,
 } from "./testUtils.js";
 
-// React Native's module needs a device. The napi one stands in for it, so these
+// React Native's module needs a device. The wasm one stands in for it, so these
 // tests cover what RNCrypto does around the calls.
 vi.mock("cojson-core-rn", async () => {
-  const napi = await import("cojson-core-napi");
+  const wasm = await import("cojson-core-wasm");
+  await wasm.initialize();
   const { base64url } = await import("@scure/base");
   const takesBuffers =
     (call: (a: Uint8Array, key: string, b: Uint8Array) => Uint8Array) =>
@@ -31,9 +31,9 @@ vi.mock("cojson-core-rn", async () => {
     blake3HashOnce: unused,
     blake3HashOnceWithContext: unused,
     verify: unused,
-    encrypt: takesBuffers(napi.encrypt),
-    decrypt: takesBuffers(napi.decrypt),
-    decryptCipher1: takesBuffers(napi.decryptCipher1),
+    encrypt: takesBuffers(wasm.encrypt),
+    decrypt: takesBuffers(wasm.decrypt),
+    decryptCipher1: takesBuffers(wasm.decryptCipher1),
     newEd25519SigningKey: unused,
     newX25519PrivateKey: unused,
     getSealerId: unused,
@@ -107,7 +107,6 @@ test("the frozen vectors come out the same from another implementation", () => {
 
 const backends = [
   ["WasmCrypto", WasmCrypto.create()],
-  ["NapiCrypto", NapiCrypto.create()],
   ["RNCrypto", RNCrypto.create()],
 ] as const;
 
@@ -165,134 +164,141 @@ describe.each(backends)(
   },
 );
 
-describe.each([
-  ["WasmCrypto", WasmCrypto.create()],
-  ["NapiCrypto", NapiCrypto.create()],
-] as const)("a build that writes cipher 1, read on %s", (_, created) => {
-  beforeEach(async () => {
-    setCurrentTestCryptoProvider((await created) as WasmCrypto);
-    setupTestNode({ isSyncServer: true });
-  });
-
-  /**
-   * Adds the first transaction of another of the writer's sessions, encrypted
-   * for the place `encryptedFor` in it.
-   */
-  function addCipher1Transaction(
-    map: RawCoMap,
-    change: { key: string; value: string },
-    { encryptedFor = 0 } = {},
-  ) {
-    const { node } = map.core;
-    const sessionID = node.crypto.newRandomSessionID(
-      node.getCurrentAccountOrAgentID(),
-    );
-    const { id: keyUsed, secret } = map.core.getCurrentReadKey();
-    const material = stableStringify({
-      in: map.id,
-      tx: { sessionID, txIndex: encryptedFor },
+describe.each([["WasmCrypto", WasmCrypto.create()]] as const)(
+  "a build that writes cipher 1, read on %s",
+  (_, created) => {
+    beforeEach(async () => {
+      setCurrentTestCryptoProvider((await created) as WasmCrypto);
+      setupTestNode({ isSyncServer: true });
     });
-    const transaction = {
-      encryptedChanges: encryptCipher1(
-        JSON.stringify([{ op: "set", ...change }]),
-        secret!,
-        material,
-        material + keyUsed,
-      ),
-      keyUsed,
-      madeAt: Date.now(),
-      meta: encryptCipher1(
-        '{"from":"cipher 1"}',
-        secret!,
-        `${material}/meta`,
-        `${material}${keyUsed}/meta`,
-      ),
-      privacy: "private",
-    } as any;
-    const hash = blake3(encoder.encode(JSON.stringify(transaction)));
-    const signature = node.crypto.sign(
-      node.crypto.getAgentSignerSecret(node.agentSecret),
-      `hash_z${base58.encode(hash)}`,
-    );
-    return {
-      sessionID,
-      result: map.core.tryAddTransactions(sessionID, [transaction], signature),
-    };
-  }
 
-  test("is read beside cipher 0, and answered in cipher 0", async () => {
-    const client = setupTestNode({ connected: true });
-    const map = client.node.createGroup().createMap<RawCoMap>();
-    map.set("old", "in cipher 0", "private");
-
-    const { sessionID, result } = addCipher1Transaction(map, {
-      key: "new",
-      value: "in cipher 1",
-    });
-    expect(result).toBeUndefined();
-    map.set("next", "in cipher 0 again", "private");
-
-    expect(map.toJSON()).toEqual({
-      old: "in cipher 0",
-      new: "in cipher 1",
-      next: "in cipher 0 again",
-    });
-    expect(
-      map.core.verified.decryptTransactionMeta(
-        sessionID,
-        0,
-        map.core.getCurrentReadKey().secret!,
-      ),
-    ).toEqual({ from: "cipher 1" });
-    for (const tx of map.core.verified.getSession(client.node.currentSessionID)!
-      .transactions) {
-      expect(tx).toMatchObject({
-        encryptedChanges: expect.stringMatching(/^encrypted_U/),
+    /**
+     * Adds the first transaction of another of the writer's sessions, encrypted
+     * for the place `encryptedFor` in it.
+     */
+    function addCipher1Transaction(
+      map: RawCoMap,
+      change: { key: string; value: string },
+      { encryptedFor = 0 } = {},
+    ) {
+      const { node } = map.core;
+      const sessionID = node.crypto.newRandomSessionID(
+        node.getCurrentAccountOrAgentID(),
+      );
+      const { id: keyUsed, secret } = map.core.getCurrentReadKey();
+      const material = stableStringify({
+        in: map.id,
+        tx: { sessionID, txIndex: encryptedFor },
       });
+      const transaction = {
+        encryptedChanges: encryptCipher1(
+          JSON.stringify([{ op: "set", ...change }]),
+          secret!,
+          material,
+          material + keyUsed,
+        ),
+        keyUsed,
+        madeAt: Date.now(),
+        meta: encryptCipher1(
+          '{"from":"cipher 1"}',
+          secret!,
+          `${material}/meta`,
+          `${material}${keyUsed}/meta`,
+        ),
+        privacy: "private",
+      } as any;
+      const hash = blake3(encoder.encode(JSON.stringify(transaction)));
+      const signature = node.crypto.sign(
+        node.crypto.getAgentSignerSecret(node.agentSecret),
+        `hash_z${base58.encode(hash)}`,
+      );
+      return {
+        sessionID,
+        result: map.core.tryAddTransactions(
+          sessionID,
+          [transaction],
+          signature,
+        ),
+      };
     }
-  });
 
-  test("can change a group's key, and its history still opens", async () => {
-    const client = setupTestNode({ connected: true });
-    const group = client.node.createGroup();
-    const map = group.createMap<RawCoMap>();
-    map.set("before", "the key change", "private");
-    const before = group.getCurrentReadKeyId();
+    test("is read beside cipher 0, and answered in cipher 0", async () => {
+      const client = setupTestNode({ connected: true });
+      const map = client.node.createGroup().createMap<RawCoMap>();
+      map.set("old", "in cipher 0", "private");
 
-    vi.spyOn(client.node.crypto, "encrypt").mockImplementation(
-      (value, keySecret, material) =>
-        encryptCipher1(
-          stableStringify(value),
-          keySecret,
-          stableStringify(material),
-          stableStringify(material),
-        ) as any,
-    );
-    group.rotateReadKey();
-    vi.restoreAllMocks();
-    await group.core.waitForSync();
-    await map.core.waitForSync();
+      const { sessionID, result } = addCipher1Transaction(map, {
+        key: "new",
+        value: "in cipher 1",
+      });
+      expect(result).toBeUndefined();
+      map.set("next", "in cipher 0 again", "private");
 
-    expect(group.get(`${before!}_for_${group.getCurrentReadKeyId()!}`)).toMatch(
-      /^encrypted_1_U/,
-    );
-    const otherDevice = client.spawnNewSession();
-    const sameMap = await loadCoValueOrFail(otherDevice.node, map.id);
-    expect(sameMap.get("before")).toBe("the key change");
-  });
+      expect(map.toJSON()).toEqual({
+        old: "in cipher 0",
+        new: "in cipher 1",
+        next: "in cipher 0 again",
+      });
+      expect(
+        map.core.verified.decryptTransactionMeta(
+          sessionID,
+          0,
+          map.core.getCurrentReadKey().secret!,
+        ),
+      ).toEqual({ from: "cipher 1" });
+      for (const tx of map.core.verified.getSession(
+        client.node.currentSessionID,
+      )!.transactions) {
+        expect(tx).toMatchObject({
+          encryptedChanges: expect.stringMatching(/^encrypted_U/),
+        });
+      }
+    });
 
-  test("can't have its content moved to another place", async () => {
-    const client = setupTestNode({ connected: true });
-    const map = client.node.createGroup().createMap<RawCoMap>();
-    map.set("old", "in cipher 0", "private");
+    test("can change a group's key, and its history still opens", async () => {
+      const client = setupTestNode({ connected: true });
+      const group = client.node.createGroup();
+      const map = group.createMap<RawCoMap>();
+      map.set("before", "the key change", "private");
+      const before = group.getCurrentReadKeyId();
 
-    const { result } = addCipher1Transaction(
-      map,
-      { key: "new", value: "in cipher 1" },
-      { encryptedFor: 1 },
-    );
+      vi.spyOn(client.node.crypto, "encrypt").mockImplementation(
+        (value, keySecret, material) =>
+          encryptCipher1(
+            stableStringify(value),
+            keySecret,
+            stableStringify(material),
+            stableStringify(material),
+          ) as any,
+      );
+      group.rotateReadKey();
+      vi.restoreAllMocks();
+      await group.core.waitForSync();
+      await map.core.waitForSync();
 
-    expect(String(result?.error)).toContain("was changed, moved, or made with");
-    expect(map.toJSON()).toEqual({ old: "in cipher 0" });
-  });
-});
+      expect(
+        group.get(`${before!}_for_${group.getCurrentReadKeyId()!}`),
+      ).toMatch(/^encrypted_1_U/);
+      const otherDevice = client.spawnNewSession();
+      const sameMap = await loadCoValueOrFail(otherDevice.node, map.id);
+      expect(sameMap.get("before")).toBe("the key change");
+    });
+
+    test("can't have its content moved to another place", async () => {
+      const client = setupTestNode({ connected: true });
+      const map = client.node.createGroup().createMap<RawCoMap>();
+      map.set("old", "in cipher 0", "private");
+
+      const { result } = addCipher1Transaction(
+        map,
+        { key: "new", value: "in cipher 1" },
+        { encryptedFor: 1 },
+      );
+
+      expect(String(result?.error)).toContain(
+        "was changed, moved, or made with",
+      );
+      expect(map.toJSON()).toEqual({ old: "in cipher 0" });
+    });
+  },
+);
