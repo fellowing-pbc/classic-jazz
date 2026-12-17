@@ -1,7 +1,3 @@
-// Re-export lzy for convenience
-#[cfg(feature = "lzy")]
-pub use lzy;
-
 pub mod core {
     pub mod keys;
     pub mod nonce;
