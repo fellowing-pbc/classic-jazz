@@ -10,7 +10,7 @@ describe("Sync", () => {
     await new AuthSecretStorage().clear();
   });
 
-  test("syncs conflicts on the same map thorugh sync server", async () => {
+  test("syncs conflicts on the same map through sync server", async () => {
     const filename = databasePath("sync-conflicts");
     let syncServer = await startSyncServer({ filename });
 
