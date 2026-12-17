@@ -75,8 +75,6 @@ console.log(
   `stamped ${stamped} packages at ${version}; normalized ${normalized} pinned workspace ranges`,
 );
 if (stamped !== 6) {
-  console.error(
-    `expected exactly 6 @fellowing/* packages, stamped ${stamped}`,
-  );
+  console.error(`expected exactly 6 @fellowing/* packages, stamped ${stamped}`);
   process.exit(1);
 }

@@ -8,10 +8,7 @@ const { test } = require("node:test");
 
 const SCRIPT = path.join(__dirname, "verify-publish.cjs");
 const VERSION = "1.0.1";
-const PACKAGES = Array.from(
-  { length: 6 },
-  (_, i) => `@fellowing/pkg-${i + 1}`,
-);
+const PACKAGES = Array.from({ length: 6 }, (_, i) => `@fellowing/pkg-${i + 1}`);
 
 // A workspace with the 6 publishable packages and a private one, plus `npm`
 // and `sleep` stubs on PATH. The npm stub logs each call and answers as a
@@ -80,9 +77,7 @@ test("fails and names a package missing from the summary", () => {
 test("fails and names a package published at another version", () => {
   const ws = workspace({
     published: all.map((p) =>
-      p.name === "@fellowing/pkg-6"
-        ? { ...p, version: "1.0.0" }
-        : p,
+      p.name === "@fellowing/pkg-6" ? { ...p, version: "1.0.0" } : p,
     ),
     laggingPackage: "none",
   });
