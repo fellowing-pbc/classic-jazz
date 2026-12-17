@@ -28,16 +28,38 @@ jobs:
       - name: Pnpm Build
         run: pnpm turbo build --filter="./packages/*"
 
-      - name: Build NAPI packages
-        run: pnpm exec turbo run build:napi --filter='./crates/*'
-
-      - name: Install Playwright Browsers
-        run: pnpm exec playwright install chromium
-
       - name: Unit Tests
         run: pnpm test:ci --no-file-parallelism
 
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    outputs:
+      rust: ${{ steps.diff.outputs.rust }}
+
+    steps:
+      # The checkout is the PR merged into its base, so HEAD^1 is the base.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Look for Rust changes
+        id: diff
+        run: |
+          if git diff --quiet HEAD^1 -- crates .github/workflows/unit-test.yml; then
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # A required check. A job skipped by `if` counts as passed, so this skips
+  # only on a clear no from `changes`. A `paths` filter would leave the check
+  # pending forever.
   rust-tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
