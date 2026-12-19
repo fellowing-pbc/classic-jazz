@@ -1,12 +1,21 @@
-# Fellowing's fork of Classic Jazz
+# Classic Jazz, for Fellowing
 
-[Fellowing](https://fellowing.com) is a group accountability app. What people write in it is end-to-end encrypted. This repo holds the code that does the encrypting and syncing.
+[Fellowing](https://fellowing.com) is an app for daily accountability with friends. It uses end-to-end encryption to keep groups private.
 
-It is a fork of [Classic Jazz](https://github.com/garden-co/classic-jazz), made by Garden Computing. We keep our own copy so we can read it, fix it, and release it ourselves. We removed the parts Fellowing doesn't run.
+This repo holds the code that encrypts and syncs data in Fellowing. It is a fork of Garden Computing's [Classic Jazz](https://github.com/garden-co/classic-jazz), tailored to Fellowing's needs.
 
-Starting a project of your own? Use [Jazz](https://jazz.tools), not this fork. We only keep what our app needs.
+## Key changes
 
-## What's left
+- The repo is stripped down to only what Fellowing uses, making it simpler to maintain and evolve.
+  - Removed: web support, Svelte and Vue bindings, native Node crypto, the command line tools, the examples and starters, and the docs site. All are still in [Classic Jazz](https://github.com/garden-co/classic-jazz).
+- Encryption upgrades
+  - Group keys can be sealed with post-quantum schemes, starting with X-Wing.
+  - Content encrypted with XChaCha20-Poly1305 can be read. Writing comes later.
+- Dependency updates
+
+See [CHANGELOG.md](CHANGELOG.md) for every change made in this fork.
+
+## Where to find things
 
 | Folder | What it does |
 | --- | --- |
@@ -16,30 +25,13 @@ Starting a project of your own? Use [Jazz](https://jazz.tools), not this fork. W
 | [`crates/cojson-core-wasm`](crates/cojson-core-wasm) | That Rust code, built for servers |
 | [`packages/cojson-transport-ws`](packages/cojson-transport-ws) | Sync over WebSockets |
 | [`packages/cojson-storage-do-sqlite`](packages/cojson-storage-do-sqlite) | Storage on Cloudflare Durable Objects |
-| [`packages/jazz-tools`](packages/jazz-tools) | What our app and servers are written against |
+| [`packages/jazz-tools`](packages/jazz-tools) | What Fellowing's app and servers use |
 
-How sync works: [docs/sync-protocol.md](docs/sync-protocol.md).
+## Using it
 
-## What's gone
+This fork is maintained primarily to meet Fellowing's needs. There are no guarantees of its functionality or support. For new projects, consider using [Jazz v2](https://github.com/garden-co/jazz) from Garden Computing.
 
-Web browser support, the Svelte and Vue bindings, native Node crypto, the command line tools, the examples and starters, and the docs site. They are all still in [Classic Jazz](https://github.com/garden-co/classic-jazz), and in this repo's history.
-
-## Working on it
-
-You need Node 26 and pnpm. For the Rust code, you also need Rust.
-
-```bash
-pnpm install
-pnpm build
-pnpm test:ci
-cd crates && cargo test --workspace --locked
-```
-
-## Releases
-
-Run the Fellowing Release workflow with the next version. It publishes six packages to npm under `@fellowing`.
-
-Our version numbers are our own, starting at `1.0.0`. The first number changes when older apps can't sync with the new version, the middle one when we add or remove something, and the last one for a fix. The fork is built on Classic Jazz 0.20.19.
+Packages from this fork are published on npm under `@fellowing`.
 
 ## License
 
