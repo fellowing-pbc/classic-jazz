@@ -110,7 +110,7 @@ A build from before v2 has no rule for these names and drops them as invalid. It
 
 ## Test vectors
 
-`data/suite-1-seal-vectors.json` holds one seal of each kind for suite 1, made with fixed encapsulation randomness: recipient seed `07` × 32, sender X25519 secret `01` × 32, recipient X25519 secret `02` × 32, encapsulation randomness `2a` × 64. `suite_seal::tests::frozen_vectors` remakes and opens them, and the wasm and napi tests open them through each binding. The key derivation is frozen in `packages/cojson/src/tests/suiteSealing.test.ts`, on each backend. A new suite adds its own file and leaves this one as it is.
+`data/suite-1-seal-vectors.json` holds one seal of each kind for suite 1, made with fixed encapsulation randomness: recipient seed `07` × 32, sender X25519 secret `01` × 32, recipient X25519 secret `02` × 32, encapsulation randomness `2a` × 64. `suite_seal::tests::frozen_vectors` remakes and opens them, and the wasm tests open them through the binding. The key derivation is frozen in `packages/cojson/src/tests/suiteSealing.test.ts`. A new suite adds its own file and leaves this one as it is.
 
 ## Content encryption
 

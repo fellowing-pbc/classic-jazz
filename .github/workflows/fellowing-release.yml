@@ -1,19 +1,15 @@
 name: Fellowing Release
 run-name: Release ${{ inputs.version }}
 
-# Fellowing's replacement for release.yml (which stays disabled): a manual,
-# environment-gated publish of the 15 @fellowing/* packages at
-# <jazz-base>-fellowing.N. Versioning is set-version.cjs, not changesets
-# pre-mode (which can only bump forward). No tags are pushed.
-#
-# release.yml still references the NPM_TOKEN secret; that auth path is
-# defunct — publishing here uses OIDC trusted publishing (no token secret).
+# The fork's only release path: a manual, environment-gated publish of the 6
+# @fellowing/* packages at one version, stamped by set-version.cjs. Publishing
+# uses OIDC trusted publishing (no token secret). No tags are pushed.
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Full version to publish, e.g. 0.20.19-fellowing.0"
+        description: "Full version to publish, e.g. 1.0.0"
         required: true
         type: string
 
@@ -24,13 +20,6 @@ permissions:
 concurrency: fellowing-release
 
 jobs:
-  build_napi:
-    name: Build NAPI
-    uses: ./.github/workflows/napi-build-reusable.yml
-    with:
-      concurrency: fellowing-release-napi
-      disableTest: true
-
   build_rn:
     name: Build React Native
     uses: ./.github/workflows/rn-build-reusable.yml
@@ -38,7 +27,7 @@ jobs:
       concurrency: fellowing-release-rn
 
   publish:
-    needs: [build_napi, build_rn]
+    needs: [build_rn]
     runs-on: ubuntu-latest
     environment: npm-publish
     # npm trusted publishing (OIDC): the job mints an id-token that the npm CLI
@@ -66,20 +55,6 @@ jobs:
       - name: Pnpm Build
         run: pnpm turbo build --filter="./packages/*"
 
-      # Regenerates the napi loader (index.js) AFTER set-version so its baked
-      # version check matches the published platform packages.
-      - name: Build NAPI
-        run: pnpm turbo build:napi
-
-      - name: Download NAPI Artifacts (binaries) from build_napi workflow
-        uses: actions/download-artifact@v5
-        with:
-          path: crates/cojson-core-napi/artifacts
-
-      - name: Move binaries into the platform packages' npm directories
-        run: pnpm artifacts
-        working-directory: crates/cojson-core-napi/artifacts
-
       - name: Download React Native Android artifacts
         uses: actions/download-artifact@v5
         with:
@@ -92,20 +67,17 @@ jobs:
           name: cojson-core-rn-ios
           path: crates/cojson-core-rn
 
-      # cojson-core-wasm publishes its committed public/ artifacts, same as
-      # upstream's release flow - no wasm build step.
+      # cojson-core-wasm publishes its committed public/ artifacts, so
+      # there is no wasm build step.
 
       - name: Guard against hollow native artifacts
         run: |
-          NODE_COUNT=$(find crates/cojson-core-napi/npm -name '*.node' | wc -l)
-          echo "napi .node binaries: $NODE_COUNT (want 7)"
-          test "$NODE_COUNT" -eq 7
           XC_KB=$(du -sk crates/cojson-core-rn/CojsonCoreRnFramework.xcframework | cut -f1)
           echo "xcframework size: ${XC_KB}KB (want > 10000)"
           test "$XC_KB" -gt 10000
           ls -R crates/cojson-core-rn/android/src/main/jniLibs > /dev/null
 
-      # Packs all 15 packages without uploading: catches missing files or bad
+      # Packs all 6 packages without uploading: catches missing files or bad
       # metadata before any package of this immutable version reaches the
       # registry (publish is non-atomic across packages). Does not exercise
       # the OIDC token exchange itself.

@@ -3,6 +3,16 @@ name: Build cojson-core-rn (React Native)
 'on':
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - 'crates/**'
+      - 'patches/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.npmrc'
+      - '.node-version'
+      - '.github/actions/**'
+      - '.github/workflows/rn-build-reusable.yml'
   workflow_call:
     inputs:
       concurrency:

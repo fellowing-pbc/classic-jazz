@@ -1,29 +1,38 @@
-> [!IMPORTANT]
-> This is Classic Jazz - we recommend using Jazz v2 for new projects ([repo](https://github.com/garden-co/jazz), [homepage](https://jazz.tools), [what's different](https://jazz.tools/blog/what-we-learned-from-classic-jazz))
+# Classic Jazz, for Fellowing
 
-# Jazz - The database that syncs
+[Fellowing](https://fellowing.com) is an app for daily accountability with friends. It uses end-to-end encryption to keep groups private.
 
-**Jazz is a new kind of distributed database that runs across your frontend, containers, serverless functions and its own cloud.**
+This repo holds the code that encrypts and syncs data in Fellowing. It is a fork of Garden Computing's [Classic Jazz](https://github.com/garden-co/classic-jazz), tailored to Fellowing's needs.
 
-It syncs data, files and LLM streams instantly and feels like reactive local JSON state.
+## Key changes
 
-Built-in auth, orgs, multiplayer, edit history, permissions, encryption, offline support and more.
+- The repo is stripped down to only what Fellowing uses, making it simpler to maintain and evolve.
+  - Removed: web support, Svelte and Vue bindings, native Node crypto, the command line tools, the examples and starters, and the docs site. All are still in [Classic Jazz](https://github.com/garden-co/classic-jazz).
+- Encryption upgrades
+  - Group keys can be sealed with post-quantum schemes, starting with X-Wing.
+  - Content encrypted with XChaCha20-Poly1305 can be read. Writing comes later.
+- Dependency updates
 
-Self-host or use Jazz Cloud for zero-config magic. Open source (MIT)
+See [CHANGELOG.md](CHANGELOG.md) for every change made in this fork.
 
-## Getting started
+## Where to find things
 
-We recommend reading the [homepage](https://classic.jazz.tools) and [docs](https://classic.jazz.tools/docs) to get an overview of what Jazz is and how it works.
+| Folder | What it does |
+| --- | --- |
+| [`packages/cojson`](packages/cojson) | The data, who can read it, and the sync protocol |
+| [`crates/cojson-core`](crates/cojson-core) | Encryption and signing, in Rust |
+| [`crates/cojson-core-rn`](crates/cojson-core-rn) | That Rust code, built for iOS and Android |
+| [`crates/cojson-core-wasm`](crates/cojson-core-wasm) | That Rust code, built for servers |
+| [`packages/cojson-transport-ws`](packages/cojson-transport-ws) | Sync over WebSockets |
+| [`packages/cojson-storage-do-sqlite`](packages/cojson-storage-do-sqlite) | Storage on Cloudflare Durable Objects |
+| [`packages/jazz-tools`](packages/jazz-tools) | What Fellowing's app and servers use |
 
-If you're interested in contributing, please read [CONTRIBUTING.md](./CONTRIBUTING.md).
+## Using it
 
-For community and support, please join our [Discord](https://discord.gg/utDMjHYg42).
+This fork is maintained primarily to meet Fellowing's needs. There are no guarantees of its functionality or support. For new projects, consider using [Jazz v2](https://github.com/garden-co/jazz) from Garden Computing.
 
----
+Packages from this fork are published on npm under `@fellowing`.
 
-- Homepage: [classic.jazz.tools](https://classic.jazz.tools)
-- Docs: [classic.jazz.tools/docs](https://classic.jazz.tools/docs)
-- Community & support: [Discord](https://discord.gg/utDMjHYg42)
-- Updates: [X](https://x.com/jazz_tools) & [Email](https://garden.co/news)
+## License
 
-Copyright 2025 &mdash; Garden Computing, Inc.
+MIT. Copyright 2025, Garden Computing, Inc. See [LICENSE.txt](LICENSE.txt).

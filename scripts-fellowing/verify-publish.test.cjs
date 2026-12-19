@@ -7,13 +7,10 @@ const path = require("node:path");
 const { test } = require("node:test");
 
 const SCRIPT = path.join(__dirname, "verify-publish.cjs");
-const VERSION = "0.20.19-fellowing.6";
-const PACKAGES = Array.from(
-  { length: 15 },
-  (_, i) => `@fellowing/pkg-${i + 1}`,
-);
+const VERSION = "1.0.1";
+const PACKAGES = Array.from({ length: 6 }, (_, i) => `@fellowing/pkg-${i + 1}`);
 
-// A workspace with the 15 publishable packages and a private one, plus `npm`
+// A workspace with the 6 publishable packages and a private one, plus `npm`
 // and `sleep` stubs on PATH. The npm stub logs each call and answers as a
 // lagging registry: it never has `laggingPackage`.
 function workspace({ published, laggingPackage = PACKAGES[2] }) {
@@ -59,7 +56,7 @@ function workspace({ published, laggingPackage = PACKAGES[2] }) {
 
 const all = PACKAGES.map((name) => ({ name, version: VERSION }));
 
-test("passes when all 15 published, while the registry lags", () => {
+test("passes when all 6 published, while the registry lags", () => {
   const ws = workspace({ published: all });
   const result = ws.run();
   assert.equal(result.status, 0, result.stderr);
@@ -68,27 +65,25 @@ test("passes when all 15 published, while the registry lags", () => {
 
 test("fails and names a package missing from the summary", () => {
   const ws = workspace({
-    published: all.filter((p) => p.name !== "@fellowing/pkg-7"),
+    published: all.filter((p) => p.name !== "@fellowing/pkg-5"),
     laggingPackage: "none",
   });
   const result = ws.run();
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /@fellowing\/pkg-7\b/);
+  assert.match(result.stderr, /@fellowing\/pkg-5\b/);
   assert.doesNotMatch(result.stderr, /@fellowing\/pkg-1\b/);
 });
 
 test("fails and names a package published at another version", () => {
   const ws = workspace({
     published: all.map((p) =>
-      p.name === "@fellowing/pkg-11"
-        ? { ...p, version: "0.20.19-fellowing.5" }
-        : p,
+      p.name === "@fellowing/pkg-6" ? { ...p, version: "1.0.0" } : p,
     ),
     laggingPackage: "none",
   });
   const result = ws.run();
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /@fellowing\/pkg-11\b/);
+  assert.match(result.stderr, /@fellowing\/pkg-6\b/);
 });
 
 test("fails when pnpm wrote no summary", () => {

@@ -17,7 +17,6 @@ import type {
   SuiteSealedForGroup,
 } from "../crypto/crypto.js";
 import { SEALING_SUITES } from "../crypto/sealingSuites.js";
-import { NapiCrypto } from "../crypto/NapiCrypto.js";
 import { WasmCrypto } from "../crypto/WasmCrypto.js";
 import { LocalNode } from "../localNode.js";
 import {
@@ -962,10 +961,7 @@ describe("key derivation never changes", () => {
     new Uint8Array(32).fill(3),
   )}`;
 
-  const backends = [
-    ["WasmCrypto", WasmCrypto.create()],
-    ["NapiCrypto", NapiCrypto.create()],
-  ] as const;
+  const backends = [["WasmCrypto", WasmCrypto.create()]] as const;
 
   test.each(backends)("on %s", async (_, created) => {
     const crypto = await created;
