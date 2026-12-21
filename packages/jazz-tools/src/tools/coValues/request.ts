@@ -92,8 +92,7 @@ interface RequestOptions<
 type AsNullablePayload<T extends MessageShape> =
   T extends Record<string, never> ? undefined : never;
 type MessageValuePayload<T extends MessageShape> =
-  | Simplify<CoMapSchemaInit<T>>
-  | AsNullablePayload<T>;
+  Simplify<CoMapSchemaInit<T>> | AsNullablePayload<T>;
 
 function createMessageEnvelope<S extends MessageShape>(
   schema: CoreCoMapSchema,

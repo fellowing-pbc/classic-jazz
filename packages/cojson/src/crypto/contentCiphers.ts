@@ -13,8 +13,7 @@ const CIPHER_1_PREFIX = "encrypted_1_U";
 
 /** The text of an encrypted value: its cipher's prefix, then base64url. */
 export type EncryptedText =
-  | `${typeof CIPHER_0_PREFIX}${string}`
-  | `${typeof CIPHER_1_PREFIX}${string}`;
+  `${typeof CIPHER_0_PREFIX}${string}` | `${typeof CIPHER_1_PREFIX}${string}`;
 
 export function parseEncryptedText(encrypted: string): {
   cipher: ContentCipher;

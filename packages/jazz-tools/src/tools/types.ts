@@ -52,8 +52,7 @@ export type JazzGuestContext = {
 };
 
 export type JazzContextType<Acc extends Account> =
-  | JazzAuthContext<Acc>
-  | JazzGuestContext;
+  JazzAuthContext<Acc> | JazzGuestContext;
 
 export type NewAccountProps = {
   secret?: AgentSecret;

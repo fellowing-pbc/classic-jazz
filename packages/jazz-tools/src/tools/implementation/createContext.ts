@@ -113,8 +113,7 @@ export type JazzContextWithAgent = {
 };
 
 export type JazzContext<Acc extends Account> =
-  | JazzContextWithAccount<Acc>
-  | JazzContextWithAgent;
+  JazzContextWithAccount<Acc> | JazzContextWithAgent;
 
 export async function createJazzContextFromExistingCredentials<
   S extends
