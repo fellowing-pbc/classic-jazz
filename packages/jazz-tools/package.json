@@ -95,13 +95,13 @@
     "@types/use-sync-external-store": "^1.5.0",
     "@types/ws": "^8.18.2",
     "libsql": "^0.5.13",
-    "msw": "^3.0.10",
+    "msw": "^3.0.11",
     "queueueue": "^4.1.2",
     "react-error-boundary": "^6.1.7",
     "tsup": "9.0.0",
     "typescript": "catalog:default",
     "vitest": "catalog:default",
-    "ws": "^8.23.2"
+    "ws": "^8.23.3"
   },
   "peerDependencies": {
     "@bam.tech/react-native-image-resizer": "*",
