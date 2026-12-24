@@ -158,9 +158,7 @@ export interface ReadyAckMessage {
  * Union of all control messages used in the handshake protocol.
  */
 export type ControlMessage =
-  | PortTransferMessage
-  | ReadyMessage
-  | ReadyAckMessage;
+  PortTransferMessage | ReadyMessage | ReadyAckMessage;
 
 /**
  * Type guard to check if a message is a Jazz control message.

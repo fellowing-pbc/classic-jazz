@@ -34,8 +34,7 @@ export type CoValueErrorState =
   | typeof CoValueLoadingState.UNAUTHORIZED;
 
 export type NotLoadedCoValueState =
-  | typeof CoValueLoadingState.LOADING
-  | CoValueErrorState;
+  typeof CoValueLoadingState.LOADING | CoValueErrorState;
 
 export type SubscriptionValue<D> =
   | {
@@ -59,8 +58,7 @@ export type DecodedCoValueCursor = RawCoValueCursor & {
 export type CoValueCursor = `cursor_z${string}`;
 
 export type LoadCoValueCursorOption =
-  | CoValueCursor
-  | { useCurrentCursor: true };
+  CoValueCursor | { useCurrentCursor: true };
 
 /**
  * Detail structure for subscription performance marks and measures.

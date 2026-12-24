@@ -46,5 +46,4 @@ export type CoJsonValue3L<T> =
   | ExcludeEmpty<{ [K in keyof T & string]: CoJsonValue4L<T[K]> | undefined }>
   | JsonValue;
 export type CoJsonValue4L<T> =
-  | ExcludeEmpty<{ [K in keyof T & string]: JsonValue | undefined }>
-  | JsonValue;
+  ExcludeEmpty<{ [K in keyof T & string]: JsonValue | undefined }> | JsonValue;

@@ -31,8 +31,7 @@ export type DeletionOpPayload = {
 };
 
 export type ListOpPayload<T extends JsonValue> =
-  | InsertionOpPayload<T>
-  | DeletionOpPayload;
+  InsertionOpPayload<T> | DeletionOpPayload;
 
 type InsertionEntry<T extends JsonValue> = {
   madeAt: number;

@@ -109,12 +109,7 @@ function extractSuiteSealerID(groupSuiteSealerValue: string): SuiteSealerID {
 }
 
 export type ParentGroupReferenceRole =
-  | "revoked"
-  | "extend"
-  | "reader"
-  | "writer"
-  | "manager"
-  | "admin";
+  "revoked" | "extend" | "reader" | "writer" | "manager" | "admin";
 
 export type GroupShape = {
   profile: CoID<RawCoMap> | null;

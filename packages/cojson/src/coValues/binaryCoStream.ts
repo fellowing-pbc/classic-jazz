@@ -28,9 +28,7 @@ export type BinaryStreamEnd = {
 export type BinaryCoStreamMeta = JsonObject & { type: "binary" };
 
 export type BinaryStreamItem =
-  | BinaryStreamStart
-  | BinaryStreamChunk
-  | BinaryStreamEnd;
+  BinaryStreamStart | BinaryStreamChunk | BinaryStreamEnd;
 
 const binary_U_prefixLength = 8; // "binary_U".length;
 

@@ -41,8 +41,7 @@ type PlatformSpecificGuestContext = {
 };
 
 type PlatformSpecificContext<Acc extends Account> =
-  | PlatformSpecificAuthContext<Acc>
-  | PlatformSpecificGuestContext;
+  PlatformSpecificAuthContext<Acc> | PlatformSpecificGuestContext;
 
 function getAnonymousFallback() {
   const context = createAnonymousJazzContext({

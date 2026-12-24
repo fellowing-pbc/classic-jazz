@@ -21,8 +21,7 @@ import { onTestFinished } from "vitest";
 import { createAsyncStorage } from "../testStorage.js";
 
 type AccountSchemaType =
-  | (AccountClass<Account> & CoValueFromRaw<Account>)
-  | AnyAccountSchema;
+  (AccountClass<Account> & CoValueFromRaw<Account>) | AnyAccountSchema;
 
 type TestContextProps<S extends AccountSchemaType> = {
   sync: SyncConfig;
