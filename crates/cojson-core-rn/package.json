@@ -85,7 +85,7 @@
     "prettier": "^3.10.3",
     "react": "19.1.0",
     "react-native": "0.81.1",
-    "react-native-builder-bob": "^0.44.1",
+    "react-native-builder-bob": "^0.44.2",
     "release-it": "^21.3.0",
     "turbo": "^2.11.17",
     "typescript": "catalog:default"

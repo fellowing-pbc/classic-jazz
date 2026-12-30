@@ -35,7 +35,7 @@
     "@opentelemetry/sdk-metrics": "^3.2.0",
     "libsql": "^0.5.13",
     "@noble/ciphers": "^2.5.0",
-    "@noble/curves": "^2.5.1",
+    "@noble/curves": "^2.5.2",
     "typescript": "catalog:default",
     "cojson-before-hybrid": "npm:@fellowing/cojson@0.20.19-fellowing.8"
   },
